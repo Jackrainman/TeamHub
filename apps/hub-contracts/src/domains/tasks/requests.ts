@@ -48,7 +48,9 @@ export const CompleteTaskRequestSchema = z.object({ completedBy: actor });
 export const CompleteTaskResponseSchema = taskResponse;
 export const ReviewTaskRequestSchema = z.object({
   expectedRevision: revision, outcome: z.enum(['accept', 'reject']), reviewedBy: actor,
-  note: z.string().trim().min(1).optional(), delivery: DeliverySchema.optional(),
+  note: z.string().refine((value) => !/[\r\n]/.test(value), '验收说明必须为单行')
+    .transform((value) => value.trim()).pipe(z.string().min(1, '请填写验收说明')),
+  delivery: DeliverySchema.optional(),
 });
 export const ReviewTaskResponseSchema = taskResponse;
 export const CreateGroupRequestSchema = z.object({ name: z.string().trim().min(1) });

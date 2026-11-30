@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACCEPTANCE_CUTOFF, CreateTaskRequestSchema, DeliverySchema, deriveTaskAcceptance,
-  getWeekKey, selectTeamTasks, shanghaiDateKey, weekEndDateKey, weekStartDateKey,
+  ACCEPTANCE_CUTOFF, canReviewTask, CreateTaskRequestSchema, DeliverySchema, deriveTaskAcceptance,
+  getWeekKey, ReviewTaskRequestSchema, selectTeamTasks, shanghaiDateKey, weekEndDateKey, weekStartDateKey,
 } from '../src/index.js';
-import type { Task, TaskWithMeta } from '../src/index.js';
+import type { MemberPublic, Task, TaskWithMeta } from '../src/index.js';
 
 function task(patch: Partial<Task> = {}): TaskWithMeta {
   return {
@@ -11,6 +11,12 @@ function task(patch: Partial<Task> = {}): TaskWithMeta {
     ownerId: 'member-1', collaboratorIds: [], intrinsicComplexity: 'normal',
     createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z',
     ...patch,
+  };
+}
+function member(id: string, patch: Partial<MemberPublic> = {}): MemberPublic {
+  return {
+    id, displayName: id, role: 'member', grade: 'junior', groupId: 'grp-member',
+    updatedAt: '2026-11-01T00:00:00.000Z', ...patch,
   };
 }
 describe('v1 task contracts', () => {
@@ -43,6 +49,41 @@ describe('v1 task contracts', () => {
       status: 'done', completedAt: '2026-11-21T08:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
       transitions: [{ from: 'inProgress', to: 'done', at: '2026-12-01T00:00:00.000Z' }],
     }))).toBe('accepted');
+  });
+  it('allows creators, any group admin and project managers to review weekly and non-weekly tasks', () => {
+    const members = [
+      member('creator'), member('owner'), member('completer'), member('stranger'),
+      member('lead', { role: 'groupAdmin', groupId: 'grp-other' }), member('pm', { projectManager: true }),
+    ];
+    const base = task({
+      status: 'done', groupId: 'grp-task', createdBy: { id: 'creator', displayName: 'creator', source: 'console' },
+      ownerId: 'owner', completedBy: { id: 'completer', displayName: 'completer', source: 'console' },
+    });
+    const weekly = { ...base, weekLinks: [{ weekKey: '2026-W47', linkedAt: '2026-11-17T00:00:00.000Z',
+      linkedBy: { id: 'creator', displayName: 'creator', source: 'console' as const } }] };
+    expect(canReviewTask(base, 'creator', members)).toBe(true);
+    expect(canReviewTask(weekly, 'creator', members)).toBe(true);
+    expect(canReviewTask(base, 'lead', members)).toBe(true);
+    expect(canReviewTask(base, 'pm', members)).toBe(true);
+    expect(canReviewTask(base, 'stranger', members)).toBe(false);
+    expect(canReviewTask(base, 'owner', members)).toBe(false);
+    expect(canReviewTask(base, 'completer', members)).toBe(false);
+    expect(canReviewTask(base, 'missing', members)).toBe(false);
+    expect(canReviewTask({ ...base, status: 'inProgress' }, 'creator', members)).toBe(false);
+    expect(canReviewTask({ ...base, reviewedBy: { id: 'pm', displayName: 'pm', source: 'console' } }, 'creator', members)).toBe(false);
+  });
+  it('allows creator, owner and completer to be the same reviewer', () => {
+    const self = member('self');
+    const ownTask = task({ status: 'done', createdBy: { id: 'self', displayName: 'self', source: 'console' },
+      ownerId: 'self', completedBy: { id: 'self', displayName: 'self', source: 'console' } });
+    expect(canReviewTask(ownTask, 'self', [self])).toBe(true);
+  });
+  it.each(['accept', 'reject'] as const)('requires a non-empty single-line note for %s', (outcome) => {
+    for (const note of [undefined, '', '   ', '说明\n补充', '说明\r补充', '说明\n']) {
+      expect(ReviewTaskRequestSchema.safeParse({ outcome, note }).success).toBe(false);
+    }
+    const parsed = ReviewTaskRequestSchema.parse({ outcome, note: '  已核对  ' });
+    expect(parsed.note).toBe('已核对');
   });
   it('requires complete delivery evidence', () => {
     expect(DeliverySchema.safeParse({ summary: '', deliverable: '', paths: [] }).success).toBe(false);

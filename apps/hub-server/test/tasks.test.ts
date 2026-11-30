@@ -24,9 +24,9 @@ describe('v1 task lifecycle', () => {
     expect(completed.json().task.completedBy.displayName).toBe('owner');
     const missing = await hub.app.inject({ method: 'POST', url: `/api/tasks/${task.id}/review`, headers: { cookie }, payload: { outcome: 'accept' } });
     expect(missing.statusCode).toBe(400);
-    expect(missing.json()).toMatchObject({ code: 'DELIVERY_REQUIRED' });
+    expect(missing.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
     const reviewed = await hub.app.inject({ method: 'POST', url: `/api/tasks/${task.id}/review`, headers: { cookie }, payload: {
-      outcome: 'accept', delivery: { summary: '完成驱动优化', deliverable: '固件与测试记录', paths: ['src/driver.c', 'tests/driver.test.c'] },
+      outcome: 'accept', note: '交付与测试均已核对', delivery: { summary: '完成驱动优化', deliverable: '固件与测试记录', paths: ['src/driver.c', 'tests/driver.test.c'] },
     } });
     expect(reviewed.statusCode).toBe(200);
     expect(reviewed.json().task.reviewedBy.displayName).toBe('owner');
@@ -42,27 +42,26 @@ describe('v1 task lifecycle', () => {
     expect(JSON.stringify(publicMembers.body)).not.toContain(TEST_PASSWORDS.owner);
   });
 
-  it('supports weekly peer review, rejection and reclaim rules', async () => {
+  it('supports weekly creator review, rejection and reclaim rules', async () => {
     hub = createTestHub();
-    const owner = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
     const reviewer = await login(hub.app, 'reviewer', TEST_PASSWORDS.reviewer);
     const groupId = hub.system.listGroups()[0].id;
     const reviewerId = memberId(hub, 'reviewer');
-    const created = await hub.app.inject({ method: 'POST', url: '/api/weeks/2026-W47/tasks', headers: { cookie: owner }, payload: {
-      groupId, title: '周任务', rawSummary: '同伴验收', intrinsicComplexity: 'normal', reviewerIds: [reviewerId],
+    const created = await hub.app.inject({ method: 'POST', url: '/api/weeks/2026-W47/tasks', headers: { cookie: reviewer }, payload: {
+      groupId, title: '周任务', rawSummary: '创建人验收', intrinsicComplexity: 'normal',
     } });
     expect(created.statusCode).toBe(201);
     const id = created.json().task.id;
-    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, headers: { cookie: owner }, payload: {} })).statusCode).toBe(200);
+    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, headers: { cookie: reviewer }, payload: {} })).statusCode).toBe(200);
     const rejected = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/review`, headers: { cookie: reviewer }, payload: { outcome: 'reject', note: '补测试' } });
     expect(rejected.statusCode).toBe(200);
     expect(rejected.json().task.status).toBe('inProgress');
     expect(rejected.json().task.reviewedBy).toBeUndefined();
-    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, headers: { cookie: owner }, payload: {} })).statusCode).toBe(200);
-    const accepted = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/review`, headers: { cookie: reviewer }, payload: { outcome: 'accept' } });
+    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, headers: { cookie: reviewer }, payload: {} })).statusCode).toBe(200);
+    const accepted = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/review`, headers: { cookie: reviewer }, payload: { outcome: 'accept', note: '复核通过' } });
     expect(accepted.statusCode).toBe(200);
     expect(accepted.json().task.reviewedBy.id).toBe(reviewerId);
-    const terminal = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/status`, headers: { cookie: owner }, payload: { status: 'inProgress' } });
+    const terminal = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/status`, headers: { cookie: reviewer }, payload: { status: 'inProgress' } });
     expect(terminal.statusCode).toBe(409);
   });
 

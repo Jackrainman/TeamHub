@@ -1,4 +1,4 @@
-import type { Task, TaskWithMeta, TaskStatus } from './model.js';
+import type { MemberPublic, Task, TaskWithMeta, TaskStatus } from './model.js';
 import { deriveTaskAcceptance } from './model.js';
 
 const DAY = 86_400_000;
@@ -49,6 +49,11 @@ export function isCurrentWeek(key: string, now: string | Date): boolean {
 }
 export function taskAuthorId(task: Task): string | undefined {
   return task.createdBy?.id ?? task.weekLinks?.[0]?.linkedBy.id;
+}
+export function canReviewTask(task: Task, memberId: string, members: readonly MemberPublic[]): boolean {
+  const member = members.find((item) => item.id === memberId);
+  return task.status === 'done' && !task.reviewedBy && Boolean(member
+    && (taskAuthorId(task) === memberId || member.role === 'groupAdmin' || member.projectManager === true));
 }
 export function canReviewWeekTask(task: Task, memberId: string): boolean {
   return Boolean(task.weekLinks?.length && task.status === 'done' && !task.reviewedBy

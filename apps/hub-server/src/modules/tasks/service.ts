@@ -1,5 +1,5 @@
 import {
-  canReviewWeekTask, getWeekKey, isCurrentWeek, resolveCompletedAt,
+  canReviewTask, getWeekKey, isCurrentWeek, resolveCompletedAt,
   shanghaiDateKey, taskAuthorId, TaskSchema,
 } from '@teamhub/hub-contracts';
 import type {
@@ -176,27 +176,22 @@ export class TasksService {
     const task = this.repository.getTask(taskId);
     if (!task) return failure(404, 'task not found');
     if (input.expectedRevision !== undefined && input.expectedRevision !== (task.revision ?? 0)) return failure(409, '任务已更新，请刷新后再验收');
+    if (task.reviewedBy) return failure(409, '任务已验收，不能覆盖既有结论');
     if (task.status !== 'done') return failure(409, '任务尚未标完成，无法验收/打回');
-    if (input.outcome === 'reject' && !input.note?.trim()) return failure(400, '请填写退回原因');
-    const anotherMemberCanReview = task.weekLinks?.length
-      ? canReviewWeekTask(task, actor.id)
-      : Boolean(task.reviewerIds?.includes(actor.id) && taskAuthorId(task) !== actor.id
-        && task.ownerId !== actor.id && task.completedBy?.id !== actor.id);
-    const selfAccept = !task.weekLinks?.length && !task.reviewerIds?.length && task.completedBy?.id === actor.id;
-    if (!anotherMemberCanReview && !selfAccept && !this.isAdmin(actor)) return failure(403, '当前成员不在本任务的验收人范围');
-    if (selfAccept && input.outcome === 'accept' && !input.delivery) return failure(400, '自证验收需填写交付说明', 'DELIVERY_REQUIRED');
+    const note = typeof input.note === 'string' ? input.note.trim() : '';
+    if (!note || /[\r\n]/.test(input.note ?? '')) return failure(400, '请填写单行验收说明');
+    if (!canReviewTask(task, actor.id, this.directory.listMembers())) return failure(403, '只有创建人、组长或项目管理员可以验收');
     const at = this.now();
     const delivery: Delivery | undefined = input.delivery ?? task.delivery;
     return ok(this.repository.updateTask(taskId, (current) => {
       const { reviewedBy: _reviewedBy, reviewedAt: _reviewedAt, reviewNote: _note, ...rest } = current;
       const rejecting = input.outcome === 'reject';
       return {
-        ...rest, status: rejecting ? 'inProgress' : 'done',
+        ...rest, status: rejecting ? 'inProgress' : 'done', reviewNote: note,
         ...(rejecting ? {} : { reviewedBy: actor, reviewedAt: at, delivery }),
-        ...(input.note !== undefined ? { reviewNote: input.note } : {}),
         revision: (current.revision ?? 0) + 1, updatedAt: at,
         activity: [...(current.activity ?? []), { kind: rejecting ? 'rejected' as const : 'accepted' as const,
-          at, by: actor, ...(input.note ? { note: input.note } : {}) }],
+          at, by: actor, note }],
         ...(rejecting ? { transitions: [...(current.transitions ?? []), { from: current.status, to: 'inProgress' as const, at, by: actor }] } : {}),
       };
     })!);

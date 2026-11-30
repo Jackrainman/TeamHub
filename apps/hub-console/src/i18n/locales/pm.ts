@@ -33,6 +33,7 @@ export const zhPm = {
 
   'pool.action.rejectReason': '打回理由',
   'pool.action.rejectConfirm': '确认打回',
+  'pool.action.reviewNote': '验收说明',
 
   'pool.action.error': '操作失败：{detail}',
 
@@ -40,7 +41,7 @@ export const zhPm = {
   'pool.cancel': '取消',
 
   'pool.action.reviewOperator': '验收人',
-  'pool.action.reviewOperatorHint': '验收权属验收人名单（大三）。',
+  'pool.action.reviewOperatorHint': '创建人、任意组长或项目管理员可验收；跨组操作请核对任务组与操作者组。',
 
   'pool.timeline.title': '状态流转',
 
@@ -81,6 +82,7 @@ export const enPm = {
 
   'pool.action.rejectReason': 'Send-back reason',
   'pool.action.rejectConfirm': 'Confirm send-back',
+  'pool.action.reviewNote': 'Review note',
 
   'pool.action.error': 'Action failed: {detail}',
 
@@ -88,7 +90,7 @@ export const enPm = {
   'pool.cancel': 'Cancel',
 
   'pool.action.reviewOperator': 'Reviewer',
-  'pool.action.reviewOperatorHint': 'Reviewing is restricted to the reviewer roster (juniors).',
+  'pool.action.reviewOperatorHint': 'Creators, any group admin or a project manager can review; check both groups before a cross-group review.',
 
   'pool.timeline.title': 'Status history',
 

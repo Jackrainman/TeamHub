@@ -45,7 +45,7 @@ export function TaskDetailDrawer({ client, source, task, members, groups, identi
     <SideDrawer placement="center" open={actions.selfAcceptOpen} onClose={() => actions.setSelfAcceptOpen(false)} title={t('rail.selfAccept.title')}>
       <form className="task-detail__self-accept" onSubmit={event => {
         event.preventDefault();
-        actions.reviewMutation.mutate({ outcome: 'accept', actor: actions.reviewActor(), delivery: {
+        actions.reviewMutation.mutate({ outcome: 'accept', note: actions.deliverySummary.trim(), actor: actions.reviewActor(), delivery: {
           summary: actions.deliverySummary.trim(), deliverable: actions.deliveryDeliverable.trim(),
           paths: actions.deliveryPaths.split('\n').map(path => path.trim()).filter(Boolean),
         } });
