@@ -1,4 +1,4 @@
-import { GATE_REVIEWER_DEFAULT_GRADES, GroupSchema, MemberSchema } from '@teamhub/hub-contracts';
+import { GroupSchema, MemberSchema } from '@teamhub/hub-contracts';
 import type { Group, Member, MemberRole, RosterImportRow } from '@teamhub/hub-contracts';
 import type { SqliteDatabase } from '../../store/sqlite-db.js';
 import type { GroupResult, MemberResult, RosterImportOutcome, SettingsRepository } from './repository.js';
@@ -57,12 +57,6 @@ export class SqliteSettingsRepository implements SettingsRepository {
       return member ? this.saveMember({ ...member, role, updatedAt: new Date().toISOString() }) : undefined;
     });
   }
-  setGateReviewer(id: string, value: boolean): Member | undefined {
-    return this.db.tx(() => {
-      const member = this.getMember(id);
-      return member ? this.saveMember({ ...member, gateReviewer: value, updatedAt: new Date().toISOString() }) : undefined;
-    });
-  }
   setProjectManager(id: string, value: boolean): MemberResult {
     return this.db.tx(() => {
       const member = this.getMember(id);
@@ -85,7 +79,7 @@ export class SqliteSettingsRepository implements SettingsRepository {
   }
   importRoster(rows: readonly RosterImportRow[]): RosterImportOutcome {
     return this.db.tx(() => {
-      const result: RosterImportOutcome = { created: [], updated: [], failed: [], missingFromSheet: [], createdGroups: [], autoReviewers: [] };
+      const result: RosterImportOutcome = { created: [], updated: [], failed: [], missingFromSheet: [], createdGroups: [] };
       const seen = new Set(rows.map((row) => row.displayName));
       result.missingFromSheet = this.listMembers().filter((member) => !seen.has(member.displayName)).map((member) => member.displayName);
       for (const row of rows) {
@@ -98,19 +92,18 @@ export class SqliteSettingsRepository implements SettingsRepository {
         }
         const existing = this.listMembers().find((member) => member.displayName === row.displayName);
         if (existing) {
-          this.saveMember({ ...existing, grade: row.grade, groupId: group.id, gateReviewer: row.gateReviewer,
+          this.saveMember({ ...existing, grade: row.grade, groupId: group.id,
             updatedAt: new Date().toISOString() });
           result.updated.push(existing.displayName);
         } else {
           const member = MemberSchema.parse({
             id: nextId(this.db, 'members', 'member-v1'), displayName: row.displayName, role: 'member',
             grade: row.grade, groupId: group.id,
-            updatedAt: new Date().toISOString(), gateReviewer: row.gateReviewer,
+            updatedAt: new Date().toISOString(),
           });
           this.db.insertRow('members', member.id, member);
           result.created.push(member.displayName);
         }
-        if (row.gateReviewerAuto) result.autoReviewers.push(row.displayName);
       }
       return result;
     });
@@ -135,7 +128,6 @@ export class SqliteSettingsRepository implements SettingsRepository {
           id: nextId(this.db, 'members', 'member-v1'), displayName: input.displayName,
           role: input.asGroupLead ? 'groupAdmin' : 'member', grade, groupId: group.id,
           updatedAt: new Date().toISOString(),
-          gateReviewer: GATE_REVIEWER_DEFAULT_GRADES.has(grade),
         });
         this.db.insertRow('members', member.id, member);
       }

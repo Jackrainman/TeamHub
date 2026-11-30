@@ -10,15 +10,10 @@ const GRADE_BY_LABEL: Record<string, MemberGrade> = {
   大一: 'freshman', 大二: 'sophomore', 大三: 'junior', 大四: 'senior',
   研一: 'grad1', 研二: 'grad2', 研三: 'grad3', 研究生: 'graduate',
 };
-export const GATE_REVIEWER_DEFAULT_GRADES: ReadonlySet<MemberGrade> = new Set([
-  'junior', 'senior', 'graduate', 'grad1', 'grad2', 'grad3',
-]);
 export const RosterImportRowSchema = z.object({
   displayName: z.string().trim().min(1),
   grade: MemberGradeSchema,
   groupName: z.string().trim().min(1),
-  gateReviewer: z.boolean(),
-  gateReviewerAuto: z.boolean(),
   line: z.number().int().positive().optional(),
 });
 export type RosterImportRow = z.infer<typeof RosterImportRowSchema>;
@@ -40,15 +35,14 @@ export function parseRosterCsv(text: string): RosterParseResult {
     const grade = GRADE_BY_LABEL[gradeLabel];
     if (!grade) { errors.push({ line: record.line, reason: `年级无法识别：「${gradeLabel || '（空）'}」` }); continue; }
     if (!groupName) { errors.push({ line: record.line, reason: '组为空' }); continue; }
-    const gateReviewer = GATE_REVIEWER_DEFAULT_GRADES.has(grade);
-    rows.push({ displayName, grade, groupName, gateReviewer, gateReviewerAuto: gateReviewer, line: record.line });
+    rows.push({ displayName, grade, groupName, line: record.line });
   }
   return { rows, errors };
 }
 export const RosterImportFailureSchema = z.object({ line: z.number().int().nonnegative(), reason: z.string().min(1) });
 export const RosterImportReportSchema = z.object({
   created: z.array(z.string()), updated: z.array(z.string()), failed: z.array(RosterImportFailureSchema),
-  missingFromSheet: z.array(z.string()), createdGroups: z.array(z.string()), autoReviewers: z.array(z.string()),
+  missingFromSheet: z.array(z.string()), createdGroups: z.array(z.string()),
 });
 export const RosterPreviewResponseSchema = z.object({ rows: z.array(RosterImportRowSchema), failed: z.array(RosterImportFailureSchema) });
 export const RosterImportRowsRequestSchema = z.object({ rows: z.array(RosterImportRowSchema) });

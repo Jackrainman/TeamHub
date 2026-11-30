@@ -25,9 +25,9 @@ export function createTestHub(now = '2026-11-17T04:00:00.000Z'): TestHub {
   database.initialize({ dataMode: 'real', identityMode: 'identity' }, new Date(now));
   const group = GroupSchema.parse({ id: 'grp-v1-1', name: '电路', kind: 'custom' });
   const members = [
-    { id: 'member-v1-1', displayName: 'owner', grade: 'junior' as const, gateReviewer: false, projectManager: false },
-    { id: 'member-v1-2', displayName: 'reviewer', grade: 'senior' as const, gateReviewer: true, projectManager: false },
-    { id: 'member-v1-3', displayName: 'admin', grade: 'senior' as const, gateReviewer: true, projectManager: true },
+    { id: 'member-v1-1', displayName: 'owner', grade: 'junior' as const, projectManager: false },
+    { id: 'member-v1-2', displayName: 'reviewer', grade: 'senior' as const, projectManager: false },
+    { id: 'member-v1-3', displayName: 'admin', grade: 'senior' as const, projectManager: true },
   ].map((member) => MemberSchema.parse({
     ...member,
     role: 'member',

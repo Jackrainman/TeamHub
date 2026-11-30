@@ -35,7 +35,7 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       assert.equal(roster.status(), 200);
       assert.equal(tasks.status(), 200);
       assert.match(await roster.text(), /owner/);
-      assert.match(await tasks.text(), /E2E交付任务/);
+      assert.match(await tasks.text(), /E2E验收任务/);
     });
     console.log('PASS settings-rail: four pages, groups, roles, exports, 1000px');
   } finally { await hub.close(); }

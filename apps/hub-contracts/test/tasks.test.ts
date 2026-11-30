@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACCEPTANCE_CUTOFF, canReviewTask, CreateTaskRequestSchema, deriveTaskAcceptance,
-  getWeekKey, ReviewTaskRequestSchema, selectTeamTasks, shanghaiDateKey, TaskSchema,
-  SelfReportTaskRequestSchema, UpdateSelfTaskRequestSchema, weekEndDateKey, weekStartDateKey,
+  getWeekKey, MemberSchema, parseRosterCsv, ReviewTaskRequestSchema, selectTeamTasks, shanghaiDateKey, TaskSchema,
+  SelfReportTaskRequestSchema, SessionIdentitySchema, UpdateSelfTaskRequestSchema, weekEndDateKey, weekStartDateKey,
 } from '../src/index.js';
 import type { MemberPublic, Task, TaskWithMeta } from '../src/index.js';
 
@@ -104,6 +104,16 @@ describe('v1 task contracts', () => {
     expect(selfReport).not.toHaveProperty('reviewerIds');
     expect(update).not.toHaveProperty('reviewerIds');
     expect(review).not.toHaveProperty('delivery');
+  });
+  it('drops legacy gateReviewer flags from members, sessions and roster imports', () => {
+    const legacyMember = MemberSchema.parse({ ...member('legacy'), gateReviewer: true });
+    const legacySession = SessionIdentitySchema.parse({ memberId: 'legacy', displayName: 'legacy', groupId: 'grp-member',
+      role: 'groupAdmin', gateReviewer: true, projectManager: false });
+    expect(legacyMember).not.toHaveProperty('gateReviewer');
+    expect(legacySession).not.toHaveProperty('gateReviewer');
+    const roster = parseRosterCsv('姓名,年级,组\n张三,大三,电路\n');
+    expect(roster.errors).toEqual([]);
+    expect(roster.rows).toEqual([{ displayName: '张三', grade: 'junior', groupName: '电路', line: 2 }]);
   });
   it('keeps planned dates optional while rejecting reversed ranges at the API boundary', () => {
     const base = { groupId: 'grp-1', title: '任务', rawSummary: '摘要', ownerId: null, collaboratorIds: [], intrinsicComplexity: 'normal' };

@@ -389,7 +389,7 @@ AI 不得以“兼容旧代码”为默认理由保留双轨。用户已明确�
 | `file-*-store.ts` / `PersistedFile` | 删除 | 生产与测试均无 import |
 | `mock-*store.ts` / 默认 InMemory 装配 | 生产删除；必要 fake 移 `test/support` | `src/` 无生产内存 repository |
 | `sqlite-unified.ts` | 保留思想，改成唯一生产 composition | main 只有这一条 DB 路径 |
-| ~~`sqlite-gov-repository.ts` / `GovStore`~~ | 已按域拆完并删除 god interface（pm 归 modules/pm/sqlite-repository.ts） | 跨域一律窄口 port（ScheduleReadPort / PmSnapshotReadPort / GateReviewerPort / ReimburseAdminPort / KnowledgeNodeCloseoutPort 等） |
+| ~~`sqlite-gov-repository.ts` / `GovStore`~~ | 已按域拆完并删除 god interface（pm 归 modules/pm/sqlite-repository.ts） | 跨域一律窄口 port（ScheduleReadPort / PmSnapshotReadPort / TaskDirectoryPort / ReimburseAdminPort / KnowledgeNodeCloseoutPort 等） |
 | `routes/*.ts` | 逐域迁到 `modules/<domain>/routes.ts` 并变薄；reimburse/checklist 已完成并冻结旧路径 | route 不含业务编排，跨域只走窄 port/UoW |
 | `config.json` / tenant env /代码默认 | 已删除并合入 SQLite `app_settings` | 产品配置只有一个读写源 |
 | ~~`api/segments/domain.ts`、`system-pm.ts`~~ | 已拆成一域一个 segment（features/<domain>/api.ts，api/segments 与 api/schemas 已删） | segment 名与 module id 对齐 |

@@ -21,10 +21,10 @@ async function startV1Server(options = {}) {
   database.initialize({ dataMode: 'real', identityMode: 'identity' }, new Date('2026-11-17T04:00:00.000Z'));
   const group = GroupSchema.parse({ id: 'grp-v1-1', name: '电路', kind: 'custom' });
   const members = [
-    { id: 'member-v1-1', displayName: 'owner', grade: 'junior', gateReviewer: false, projectManager: false },
-    { id: 'member-v1-2', displayName: 'reviewer', grade: 'senior', gateReviewer: true, projectManager: false },
-    { id: 'member-v1-3', displayName: 'newbie', grade: 'freshman', gateReviewer: false, projectManager: false },
-    { id: 'member-v1-4', displayName: 'admin', grade: 'senior', gateReviewer: true, projectManager: true },
+    { id: 'member-v1-1', displayName: 'owner', grade: 'junior', projectManager: false },
+    { id: 'member-v1-2', displayName: 'reviewer', grade: 'senior', projectManager: false },
+    { id: 'member-v1-3', displayName: 'newbie', grade: 'freshman', projectManager: false },
+    { id: 'member-v1-4', displayName: 'admin', grade: 'senior', projectManager: true },
   ].map(member => MemberSchema.parse({
     ...member,
     role: 'member',

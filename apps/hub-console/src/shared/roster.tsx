@@ -23,11 +23,6 @@ export function RosterReportView({ report }: { report: RosterImportReport }) {
       names: report.createdGroups,
     },
     {
-      key: 'autoReviewers',
-      labelKey: 'settings.roster.report.autoReviewers',
-      names: report.autoReviewers,
-    },
-    {
       key: 'missingFromSheet',
       labelKey: 'settings.roster.report.missingFromSheet',
       names: report.missingFromSheet,

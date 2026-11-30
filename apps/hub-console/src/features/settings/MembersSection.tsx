@@ -123,11 +123,6 @@ export function MembersPermissionsSection({
                     />
                     <span>{t('settings.members.pm.toggle')}</span>
                   </label>
-                  {member.gateReviewer ? (
-                    <span className="badge badge--wide badge--green">
-                      {t('settings.reviewers.badge')}
-                    </span>
-                  ) : null}
                   {identity.mode === 'identity' ? (
                     <button
                       type="button"

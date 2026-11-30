@@ -22,7 +22,7 @@ function seedReviewMembers(target: TestHub): void {
     { ...STRANGER, role: 'member' as const },
   ].map((item) => MemberSchema.parse({
     id: item.id, displayName: item.name, role: item.role, grade: 'junior', groupId: group.id,
-    updatedAt: NOW, pinHash: hashPin(item.pin), gateReviewer: false, projectManager: false,
+    updatedAt: NOW, pinHash: hashPin(item.pin), projectManager: false,
   }));
   target.database.db.tx(() => {
     target.database.db.insertRow('groups', group.id, group);
@@ -80,7 +80,7 @@ describe('task review authorization and audit', () => {
     }
   });
 
-  it('lets a cross-group groupAdmin accept and reject without gateReviewer', async () => {
+  it('lets a cross-group groupAdmin accept and reject from the live roster', async () => {
     const target = await setup();
     const lead = await login(target.app, LEAD.name, LEAD.pin);
     const acceptedTask = seedTask(target);

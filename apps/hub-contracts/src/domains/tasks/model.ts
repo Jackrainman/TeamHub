@@ -25,7 +25,6 @@ export const MemberSchema = z.object({
   groupId: z.string().min(1),
   updatedAt: isoDateTimeSchema,
   pinHash: z.string().min(1).optional(),
-  gateReviewer: z.boolean().optional(),
   projectManager: z.boolean().optional(),
 });
 export const MemberPublicSchema = MemberSchema.omit({ pinHash: true });

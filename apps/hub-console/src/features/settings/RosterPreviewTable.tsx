@@ -1,6 +1,5 @@
 import { memo, useCallback, useState } from 'react';
 import {
-  GATE_REVIEWER_DEFAULT_GRADES,
   type MemberGrade,
   type RosterImportRow,
   type RosterPreviewResponse,
@@ -36,16 +35,13 @@ export const ROSTER_PREVIEW_PAGE = 50;
 
 // ── 行编辑纯 helper（「测逻辑不测 DOM」：单测直接钉这三个）─────────────────────────────────────
 
-/** 改年级 → 验收人标记按年级规则重派生（与 server 解析同源消费 GATE_REVIEWER_DEFAULT_GRADES）。 */
+/** 改年级只更新年级事实；验收权由实时组长角色与 PM 旗标决定。 */
 export function setPreviewRowGrade(
   rows: readonly RosterImportRow[],
   index: number,
   grade: MemberGrade,
 ): RosterImportRow[] {
-  const reviewer = GATE_REVIEWER_DEFAULT_GRADES.has(grade);
-  return rows.map((row, i) =>
-    i === index ? { ...row, grade, gateReviewer: reviewer, gateReviewerAuto: reviewer } : row,
-  );
+  return rows.map((row, i) => i === index ? { ...row, grade } : row);
 }
 
 /** 改组名（datalist 预填叶子组；手打新名 = 导入时自动建组，语义与 CSV 路径一致）。 */

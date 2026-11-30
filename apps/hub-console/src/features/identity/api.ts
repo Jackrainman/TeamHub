@@ -4,7 +4,6 @@ import {
   RosterImportReportSchema,
   RosterPreviewResponseSchema,
   SessionResponseSchema,
-  SetGateReviewerResponseSchema,
   SetMemberRoleResponseSchema,
   SetProjectManagerResponseSchema,
   SetupSuperAdminResponseSchema,
@@ -18,8 +17,6 @@ import {
   type SessionResponse,
   type SetPinRequest,
   type SetPinResponse,
-  type SetGateReviewerRequest,
-  type SetGateReviewerResponse,
   type SetMemberRoleRequest,
   type SetMemberRoleResponse,
   type SetProjectManagerRequest,
@@ -40,7 +37,6 @@ export interface IdentitySegment {
   login(req: SessionRequest): Promise<SessionResponse>;
   logout(): Promise<SessionResponse>;
   setMemberPin(id: string, req: SetPinRequest): Promise<SetPinResponse>;
-  setMemberGateReviewer(id: string, req: SetGateReviewerRequest): Promise<SetGateReviewerResponse>;
   setMemberRole(id: string, req: SetMemberRoleRequest): Promise<SetMemberRoleResponse>;
   setMemberProjectManager(id: string, req: SetProjectManagerRequest): Promise<SetProjectManagerResponse>;
   setupSuperAdmin(req: SetupSuperAdminRequest): Promise<SetupSuperAdminResponse>;
@@ -68,9 +64,6 @@ export function createIdentitySegment(ctx: HttpContext): IdentitySegment {
     },
     async setMemberPin(id: string, req: SetPinRequest) {
       return sendJson('PUT', `${baseUrl}/api/members/${encodeURIComponent(id)}/pin`, req, SetPinResponseSchema, fetcher, writeToken);
-    },
-    async setMemberGateReviewer(id: string, req: SetGateReviewerRequest) {
-      return sendJson('PUT', `${baseUrl}/api/members/${encodeURIComponent(id)}/gate-reviewer`, req, SetGateReviewerResponseSchema, fetcher, writeToken);
     },
     async setMemberRole(id: string, req: SetMemberRoleRequest) {
       return sendJson('PUT', `${baseUrl}/api/members/${encodeURIComponent(id)}/role`, req, SetMemberRoleResponseSchema, fetcher, writeToken);

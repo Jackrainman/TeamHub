@@ -3,8 +3,8 @@ import {
   buildCsv, buildRosterTemplateCsv, ClearPinResponseSchema, CreateGroupRequestSchema, decodeRosterBytes,
   GroupResponseSchema, GroupsResponseSchema, HealthResponseSchema, lookupMemberByDisplayName, MemberPublicSchema,
   MembersResponseSchema, parseRosterCsv, RenameGroupRequestSchema, RosterImportRowsRequestSchema,
-  RosterPreviewResponseSchema, SessionRequestSchema, SessionResponseSchema, SetGateReviewerRequestSchema,
-  SetGateReviewerResponseSchema, SetMemberRoleRequestSchema, SetMemberRoleResponseSchema,
+  RosterPreviewResponseSchema, SessionRequestSchema, SessionResponseSchema,
+  SetMemberRoleRequestSchema, SetMemberRoleResponseSchema,
   SetPinRequestSchema, SetPinResponseSchema, SetProjectManagerRequestSchema, SetProjectManagerResponseSchema,
   SetupConfigRequestSchema, SetupStateResponseSchema, SetupSuperAdminRequestSchema, SetupSuperAdminResponseSchema,
   SystemStatusResponseSchema,
@@ -118,14 +118,6 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     const member = repository.setMemberRole(id, input.role);
     return member ? SetMemberRoleResponseSchema.parse({ member }) : fail(reply, 'NOT_FOUND', { status: 404, detail: 'member not found' });
   });
-  app.put('/api/members/:id/gate-reviewer', async (request, reply) => {
-    if (!requireAdmin(request, reply)) return;
-    const input = parseBody(SetGateReviewerRequestSchema, request, reply);
-    if (!input) return;
-    const { id } = request.params as { id: string };
-    const member = repository.setGateReviewer(id, input.gateReviewer);
-    return member ? SetGateReviewerResponseSchema.parse({ member }) : fail(reply, 'NOT_FOUND', { status: 404, detail: 'member not found' });
-  });
   app.put('/api/members/:id/project-manager', async (request, reply) => {
     if (!requireAdmin(request, reply)) return;
     const input = parseBody(SetProjectManagerRequestSchema, request, reply);
@@ -182,7 +174,7 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     if (sessions) {
       const identity: SessionIdentity = {
         memberId: member.id, displayName: member.displayName, groupId: member.groupId,
-        role: member.role, gateReviewer: member.gateReviewer, projectManager: true,
+        role: member.role, projectManager: true,
       };
       const token = sessions.create(identity);
       reply.removeHeader('set-cookie');
@@ -246,7 +238,7 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     if (!valid || !member) return fail(reply, 'UNAUTHENTICATED', { status: 401, detail: '登录失败' });
     const identity: SessionIdentity = {
       memberId: member.id, displayName: member.displayName, groupId: member.groupId,
-      role: member.role, gateReviewer: member.gateReviewer, projectManager: member.projectManager,
+      role: member.role, projectManager: member.projectManager,
     };
     const upgrade = Boolean(member.pinHash && input.pin !== undefined && input.pin.length < 8);
     const token = sessions.create(identity, { pinUpgradeRequired: upgrade });

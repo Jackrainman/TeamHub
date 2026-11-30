@@ -49,7 +49,7 @@ export const zhSettings = {
   'settings.groups.delete.error': '删除失败',
 
   'settings.section.members': '成员与权限',
-  'settings.members.desc': '管理成员角色、项目管理权限与验收人资格。',
+  'settings.members.desc': '管理成员角色与项目管理权限。',
   'settings.members.empty': '暂无成员。',
   'settings.members.role.label': '角色',
   'settings.members.role.groupAdmin': '组长',
@@ -72,7 +72,6 @@ export const zhSettings = {
   'settings.members.setup.submitting': '设置中…',
   'settings.members.setup.success': '你已成为管理员。',
   'settings.members.setup.error': '初始化失败：{detail}',
-  'settings.reviewers.badge': '验收人',
   'settings.reviewers.grade.freshman': '大一',
   'settings.reviewers.grade.sophomore': '大二',
   'settings.reviewers.grade.junior': '大三',
@@ -103,7 +102,6 @@ export const zhSettings = {
   'settings.roster.report.created': '新建',
   'settings.roster.report.updated': '更新',
   'settings.roster.report.createdGroups': '自动新建的组',
-  'settings.roster.report.autoReviewers': '自动设为验收人',
   'settings.roster.report.missingFromSheet': '库里有但表里没有（未改动）',
   'settings.roster.report.empty': '没有变化。',
   'settings.roster.preview.hint':
@@ -174,7 +172,7 @@ export const enSettings = {
 
   'settings.section.members': 'Members & permissions',
   'settings.members.desc':
-    'Manage member roles, project-management access and reviewer eligibility.',
+    'Manage member roles and project-management access.',
   'settings.members.empty': 'No members yet.',
   'settings.members.role.label': 'Role',
   'settings.members.role.groupAdmin': 'Group lead',
@@ -198,7 +196,6 @@ export const enSettings = {
   'settings.members.setup.submitting': 'Setting up…',
   'settings.members.setup.success': 'You are now an admin.',
   'settings.members.setup.error': 'Setup failed: {detail}',
-  'settings.reviewers.badge': 'Reviewer',
   'settings.reviewers.grade.freshman': 'Freshman',
   'settings.reviewers.grade.sophomore': 'Sophomore',
   'settings.reviewers.grade.junior': 'Junior',
@@ -230,7 +227,6 @@ export const enSettings = {
   'settings.roster.report.created': 'Created',
   'settings.roster.report.updated': 'Updated',
   'settings.roster.report.createdGroups': 'Auto-created groups',
-  'settings.roster.report.autoReviewers': 'Auto-set reviewers',
   'settings.roster.report.missingFromSheet': 'In roster, not in sheet (unchanged)',
   'settings.roster.report.empty': 'No changes.',
   'settings.roster.preview.hint':

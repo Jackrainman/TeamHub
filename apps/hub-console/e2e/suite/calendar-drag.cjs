@@ -74,8 +74,8 @@ function scheduleResponse(page) {
       });
 
       // ---- 1000px：整体拖动（保持时长） ----
-      // 交付任务跨周边界，取第二段（周一单列）作为抓手；标题仍带完整任务范围。
-      const bar = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E交付任务' }).last();
+      // 验收任务跨周边界，取第二段（周一单列）作为抓手；标题仍带完整任务范围。
+      const bar = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E验收任务' }).last();
       await bar.waitFor();
       const taskId = await bar.getAttribute('data-task-id');
       const before = await rangeOf(bar);

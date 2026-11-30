@@ -3,7 +3,7 @@ kind: canonical-domain
 status: active
 domain: system
 truth_for: setup-identity-members-groups-settings
-last_reviewed: 2026-08-15
+last_reviewed: 2026-11-30
 ---
 
 # System 领域
@@ -23,7 +23,7 @@ System 管首启动、部署模式、会话、成员、组织树、项目管理�
 - 登录 = 自输用户名（名册 displayName，全名册唯一）+ 密码；下拉选人与「未登录读名册」已退役（D-093），BootstrapGate 判定走 /api/setup/state 的 hasPmMember。旧 <8 位 PIN 登录后强制重设。
 - 初始化门依次完成操作者、名册、组长、赛季、库存和知识库等步骤；部分步骤允许跳过。
 - 名册支持模板、预览、编辑后导入；叶子组是任务和成员归属候选。
-- 设置页可查看部署信息、切换身份模式、结束试驾、管理成员/组；飞书配置等运维向面板收在管理员可见的「开发者」折叠栏。
+- 设置页可查看部署信息、切换身份模式、结束试驾、管理成员/组；飞书配置等运维向面板收在管理员可见的「开发者」折叠栏。名册导入只处理姓名、年级和组，不再自动授予验收权；PM 验收直接使用成员角色与项目管理旗标。
 
 ## 3. 目标结构（TARGET）
 
@@ -42,7 +42,7 @@ System 管首启动、部署模式、会话、成员、组织树、项目管理�
 
 ## 5. 跨域接口
 
-- 向所有领域提供当前 actor、是否项目管理员、是否组长、是否验收人等授权判定。
+- 向所有领域提供当前 actor、是否项目管理员、是否组长等授权判定；PM 通过共享 `canReviewTask` 使用实时成员角色，不另设验收人旗标。
 - 向 PM、resources、baseline 提供 season/project/group/member 的只读引用。
 - setup 可调用各领域的初始化 use case，但不能直接编排各自 repository。
 - deployment status 对 operations 提供 buildId、版本、配置和存储状态等非秘密事实。

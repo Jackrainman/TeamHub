@@ -6,7 +6,6 @@ export const SessionIdentitySchema = z.object({
   displayName: z.string().min(1),
   groupId: z.string().min(1),
   role: MemberRoleSchema,
-  gateReviewer: z.boolean().optional(),
   projectManager: z.boolean().optional(),
 });
 export const SessionRequestSchema = z.object({ username: z.string().min(1), pin: z.string().min(1).optional() });

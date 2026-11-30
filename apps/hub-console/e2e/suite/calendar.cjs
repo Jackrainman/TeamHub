@@ -8,7 +8,11 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       await login(page, hub);
       await page.getByRole('button', { name: '日历', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
-      const across = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E跨周任务' });
+      let across = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E跨周任务' });
+      if (await across.count() === 1) {
+        await page.getByRole('button', { name: '下个月', exact: true }).click();
+        across = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E跨周任务' });
+      }
       assert.equal(await across.count(), 2);
       const firstRadius = await across.first().evaluate(element => getComputedStyle(element).borderRadius);
       const lastRadius = await across.last().evaluate(element => getComputedStyle(element).borderRadius);
