@@ -131,11 +131,13 @@ export type Delivery = z.infer<typeof DeliverySchema>;
 export type TasksQuery = z.infer<typeof TasksQuerySchema>;
 
 export type TaskAcceptanceState = 'notDone' | 'awaitingReview' | 'accepted';
-export const ACCEPTANCE_CUTOFF = '2026-11-16T00:00:00.000Z';
-export function deriveTaskAcceptance(task: Pick<Task, 'status' | 'reviewedBy' | 'completedAt'>): TaskAcceptanceState {
+// 历史关账只认截止前已完成的旧任务；部署时可再评估是否前移，不能随意后移。
+export const ACCEPTANCE_CUTOFF = '2026-11-30T00:00:00.000Z';
+export function deriveTaskAcceptance(task: Pick<Task, 'status' | 'reviewedBy' | 'completedAt' | 'updatedAt' | 'transitions'>): TaskAcceptanceState {
   if (task.status !== 'done') return 'notDone';
   if (task.reviewedBy) return 'accepted';
-  if (task.completedAt && task.completedAt < ACCEPTANCE_CUTOFF) return 'accepted';
+  const completedAt = resolveCompletedAt(task);
+  if (completedAt && completedAt < ACCEPTANCE_CUTOFF) return 'accepted';
   return 'awaitingReview';
 }
 

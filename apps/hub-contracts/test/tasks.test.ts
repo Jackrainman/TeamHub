@@ -15,11 +15,34 @@ function task(patch: Partial<Task> = {}): TaskWithMeta {
 }
 describe('v1 task contracts', () => {
   it('derives acceptance with the historical cutoff and terminal done state', () => {
-    expect(ACCEPTANCE_CUTOFF).toBe('2026-11-16T00:00:00.000Z');
-    expect(deriveTaskAcceptance(task({ status: 'done', completedAt: '2026-11-15T23:59:59.000Z' }))).toBe('accepted');
-    expect(deriveTaskAcceptance(task({ status: 'done', completedAt: '2026-11-17T00:00:00.000Z' }))).toBe('awaitingReview');
+    expect(ACCEPTANCE_CUTOFF).toBe('2026-11-30T00:00:00.000Z');
+    expect(deriveTaskAcceptance(task({ status: 'done', completedAt: '2026-11-29T23:59:59.999Z' }))).toBe('accepted');
+    expect(deriveTaskAcceptance(task({ status: 'done', completedAt: '2026-11-30T00:00:00.000Z' }))).toBe('awaitingReview');
+    expect(deriveTaskAcceptance(task({ status: 'done', completedAt: '2026-11-30T00:00:00.001Z' }))).toBe('awaitingReview');
     expect(deriveTaskAcceptance(task({ status: 'done', reviewedBy: { id: 'm2', displayName: '验收', source: 'console' } }))).toBe('accepted');
     expect(deriveTaskAcceptance(task({ status: 'inProgress' }))).toBe('notDone');
+  });
+  it('resolves historical completion from the latest done transition before updatedAt', () => {
+    expect(deriveTaskAcceptance(task({
+      status: 'done', completedAt: undefined, updatedAt: '2026-12-01T00:00:00.000Z',
+      transitions: [
+        { from: 'inProgress', to: 'done', at: '2026-11-21T08:00:00.000Z' },
+        { from: 'done', to: 'inProgress', at: '2026-11-22T08:00:00.000Z' },
+        { from: 'inProgress', to: 'done', at: '2026-11-23T08:00:00.000Z' },
+      ],
+    }))).toBe('accepted');
+    expect(deriveTaskAcceptance(task({
+      status: 'done', completedAt: undefined, updatedAt: '2026-11-21T08:00:00.000Z', transitions: [],
+    }))).toBe('accepted');
+    expect(deriveTaskAcceptance(task({
+      status: 'done', completedAt: undefined, updatedAt: '2026-11-30T08:00:00.000Z', transitions: [],
+    }))).toBe('awaitingReview');
+  });
+  it('prefers an explicit completedAt over later transition and update timestamps', () => {
+    expect(deriveTaskAcceptance(task({
+      status: 'done', completedAt: '2026-11-21T08:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+      transitions: [{ from: 'inProgress', to: 'done', at: '2026-12-01T00:00:00.000Z' }],
+    }))).toBe('accepted');
   });
   it('requires complete delivery evidence', () => {
     expect(DeliverySchema.safeParse({ summary: '', deliverable: '', paths: [] }).success).toBe(false);

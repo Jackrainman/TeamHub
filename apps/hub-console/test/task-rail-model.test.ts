@@ -10,11 +10,13 @@ function task(id: string, patch: Partial<TaskWithMeta> = {}): TaskWithMeta {
 describe('persistent task rail', () => {
   it('filters mine, active, awaiting review and accepted', () => {
     const tasks = [task('active'), task('other', { ownerId: 'other' }),
-      task('awaiting', { status: 'done', completedAt: '2026-11-17T02:00:00.000Z' }),
-      task('accepted', { status: 'done', reviewedBy: { id: 'reviewer', displayName: 'reviewer', source: 'console' } })];
+      task('awaiting', { status: 'done', completedAt: '2026-11-30T02:00:00.000Z' }),
+      task('accepted', { status: 'done', reviewedBy: { id: 'reviewer', displayName: 'reviewer', source: 'console' } }),
+      task('historical', { status: 'done', completedAt: undefined, updatedAt: '2026-12-01T00:00:00.000Z',
+        transitions: [{ from: 'inProgress', to: 'done', at: '2026-11-21T02:00:00.000Z' }] })];
     expect(filterRailTasks(tasks, { scope: 'mine', status: 'active', sessionMemberId: 'me' }).map(item => item.id)).toEqual(['active']);
     expect(filterRailTasks(tasks, { scope: 'team', status: 'awaitingReview' }).map(item => item.id)).toEqual(['awaiting']);
-    expect(filterRailTasks(tasks, { scope: 'team', status: 'accepted' }).map(item => item.id)).toEqual(['accepted']);
+    expect(filterRailTasks(tasks, { scope: 'team', status: 'accepted' }).map(item => item.id)).toEqual(['accepted', 'historical']);
     expect(railDisplayStatus(tasks[2])).toBe('awaitingReview');
   });
   it('groups by time with an explicit now and never invents current time', () => {

@@ -47,7 +47,7 @@ export function railTimeBucket(
   return progressedToday ? 'today' : 'week';
 }
 
-export function railDisplayStatus(task: Pick<TaskWithMeta, 'status' | 'reviewedBy' | 'completedAt'>): RailDisplayStatus {
+export function railDisplayStatus(task: Pick<TaskWithMeta, 'status' | 'reviewedBy' | 'completedAt' | 'updatedAt' | 'transitions'>): RailDisplayStatus {
   if (task.status !== 'done') return task.status;
   return deriveTaskAcceptance(task) === 'accepted' ? 'accepted' : 'awaitingReview';
 }
