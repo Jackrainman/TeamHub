@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import type { Group, MemberPublic, SelfReportTaskRequest } from '@teamhub/hub-contracts';
+import type { Group, SelfReportTaskRequest } from '@teamhub/hub-contracts';
 import { useI18n } from '../../../i18n';
-import { ReviewerPicker } from '../components/ReviewerPicker';
 
-export function SelfReportForm({ groups, defaultGroupId, pending, onSubmit, members, memberId, defaultPlannedStart = '', defaultPlannedEnd = '' }: {
+export function SelfReportForm({ groups, defaultGroupId, pending, onSubmit, defaultPlannedStart = '', defaultPlannedEnd = '' }: {
   groups: Group[]; defaultGroupId?: string; pending: boolean;
-  members: MemberPublic[]; memberId: string;
   defaultPlannedStart?: string; defaultPlannedEnd?: string;
   onSubmit: (input: SelfReportTaskRequest) => void;
 }) {
@@ -14,7 +12,6 @@ export function SelfReportForm({ groups, defaultGroupId, pending, onSubmit, memb
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [robot, setRobot] = useState('');
-  const [reviewerIds, setReviewerIds] = useState<string[]>([]);
   const [complexity, setComplexity] = useState<SelfReportTaskRequest['intrinsicComplexity']>('normal');
   const [plannedStart, setPlannedStart] = useState(defaultPlannedStart);
   const [plannedEnd, setPlannedEnd] = useState(defaultPlannedEnd);
@@ -23,7 +20,7 @@ export function SelfReportForm({ groups, defaultGroupId, pending, onSubmit, memb
   return <form className="week-form" onSubmit={event => {
     event.preventDefault();
     if (pending || !valid) return;
-    onSubmit({ groupId, title: title.trim(), rawSummary: summary.trim(), intrinsicComplexity: complexity, reviewerIds,
+    onSubmit({ groupId, title: title.trim(), rawSummary: summary.trim(), intrinsicComplexity: complexity,
       plannedStart: plannedStart || null, plannedEnd: plannedEnd || null,
       ...(robot ? { robotTarget: robot as SelfReportTaskRequest['robotTarget'] } : {}) });
   }}>
@@ -34,7 +31,6 @@ export function SelfReportForm({ groups, defaultGroupId, pending, onSubmit, memb
     <label className="gate-field">{t('calendar.task.end')}<input type="date" value={plannedEnd} onChange={event => setPlannedEnd(event.target.value)} />{!validRange && <span role="alert">{t('calendar.task.dateOrder')}</span>}</label>
     <label className="gate-field">{t('week.robot')}<select value={robot} onChange={event => setRobot(event.target.value)}><option value="">{t('week.optional')}</option>{['R1', 'R2', 'shared'].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
     <label className="gate-field">{t('week.complexity')}<select value={complexity} onChange={event => setComplexity(event.target.value as typeof complexity)}>{(['trivial', 'normal', 'hard'] as const).map(value => <option key={value} value={value}>{t(`week.complexity.${value}`)}</option>)}</select></label>
-    <ReviewerPicker members={members} groups={groups} excludedIds={[memberId]} value={reviewerIds} onChange={setReviewerIds} disabled={pending} />
     <button className="btn btn--primary" disabled={pending || !valid}>{pending ? t('week.saving') : t('week.submit')}</button>
   </form>;
 }

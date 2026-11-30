@@ -58,7 +58,7 @@ async function startV1Server(options = {}) {
     const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
     const mondayOffset = -((weekday + 6) % 7);
     const seeds = [
-      { title: 'E2E交付任务', summary: '完成、交付、验收、刷新', start: key(-1), end: key(1) },
+      { title: 'E2E验收任务', summary: '完成、说明、验收、刷新', start: key(-1), end: key(1) },
       { title: 'E2E跨周任务', summary: '跨周与结束日', start: key(mondayOffset), end: key(mondayOffset + 13) },
       { title: 'E2E未安排任务', summary: '没有计划日期', start: null, end: null },
       { title: 'E2E他人任务', summary: '范围过滤', start: key(0), end: key(0), ownerId: ids.reviewer },

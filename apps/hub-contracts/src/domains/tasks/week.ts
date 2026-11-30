@@ -55,11 +55,6 @@ export function canReviewTask(task: Task, memberId: string, members: readonly Me
   return task.status === 'done' && !task.reviewedBy && Boolean(member
     && (taskAuthorId(task) === memberId || member.role === 'groupAdmin' || member.projectManager === true));
 }
-export function canReviewWeekTask(task: Task, memberId: string): boolean {
-  return Boolean(task.weekLinks?.length && task.status === 'done' && !task.reviewedBy
-    && taskAuthorId(task) !== memberId && task.ownerId !== memberId
-    && task.completedBy?.id !== memberId && task.reviewerIds?.includes(memberId));
-}
 
 export type TeamTaskStatus = 'all' | TaskStatus | 'awaitingReview' | 'accepted';
 export function selectTeamTasks<T extends TaskWithMeta>(tasks: readonly T[], filter: {

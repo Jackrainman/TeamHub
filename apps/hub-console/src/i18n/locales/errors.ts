@@ -11,7 +11,6 @@ export const zhErrors = {
   'apiError.FILE_MISSING': '未收到文件或文件已缺失，请重新选择并上传。',
   'apiError.SETUP_REQUIRED': '请先完成账号设置，再继续当前操作。',
   'apiError.EXPORT_EMPTY': '当前没有可导出的内容，请调整筛选条件后重试。',
-  'apiError.DELIVERY_REQUIRED': '自证验收必须填写交付说明、交付物和文件路径。',
   'apiError.SESSION_REQUIRED': '请先登录后再执行这项操作。',
   'apiError.INTERNAL': '服务暂时异常，请稍后重试；仍失败时请联系管理员。',
 };
@@ -28,7 +27,6 @@ export const enErrors = {
   'apiError.FILE_MISSING': 'No file was received or the file is missing. Select and upload it again.',
   'apiError.SETUP_REQUIRED': 'Complete your account setup before continuing.',
   'apiError.EXPORT_EMPTY': 'There is no content to export. Change the filters and try again.',
-  'apiError.DELIVERY_REQUIRED': 'Self-acceptance requires a delivery summary, deliverable and file paths.',
   'apiError.SESSION_REQUIRED': 'Sign in before performing this action.',
   'apiError.INTERNAL': 'The service is temporarily unavailable. Retry later or contact an administrator.',
 };

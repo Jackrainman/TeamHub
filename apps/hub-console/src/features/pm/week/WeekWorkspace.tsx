@@ -59,7 +59,7 @@ export function WeekWorkspace({ client, source, identity }: {
       </div>}
     </section>
     <SideDrawer placement="center" open={createOpen} onClose={() => setCreateOpen(false)} title={t('week.selfReport')}>
-      {createOpen && <SelfReportForm groups={groups} defaultGroupId={identity.session?.groupId} members={members} memberId={memberId!} pending={actions.create.isPending} onSubmit={input => actions.create.mutate({ weekKey: currentWeek, input })} />}
+      {createOpen && <SelfReportForm groups={groups} defaultGroupId={identity.session?.groupId} pending={actions.create.isPending} onSubmit={input => actions.create.mutate({ weekKey: currentWeek, input })} />}
     </SideDrawer>
     <SideDrawer placement="center" open={!!selected} onClose={() => setTaskId(null)} title={selected?.title ?? t('week.details')}>
       {selected && <TaskDetailDrawer key={selected.id} client={client} source={source} task={selected} groups={groups} members={members} identity={identity} />}

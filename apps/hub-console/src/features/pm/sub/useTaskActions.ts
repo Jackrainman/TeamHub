@@ -1,6 +1,6 @@
 import { canReviewTask } from '@teamhub/hub-contracts';
 import { useState } from 'react';
-import type { ActorRef, Delivery, MemberPublic, TaskWithMeta } from '@teamhub/hub-contracts';
+import type { ActorRef, MemberPublic, TaskWithMeta } from '@teamhub/hub-contracts';
 import type { HubApiClient } from '../../../api/client';
 import { queryKeys } from '../../../api/queryKeys';
 import type { PageIdentityCtx } from '../../../console-pages';
@@ -9,43 +9,34 @@ import { toActor } from '../../../shared/lib/identity-utils';
 
 export function useTaskActions(client: HubApiClient, _source: string, task: TaskWithMeta, members: MemberPublic[], identity: PageIdentityCtx) {
   const isIdentity = identity.mode === 'identity' && identity.session != null;
-  const writeLocked = !identity.canWrite || (!!task.weekLinks?.length && !isIdentity);
+  const writeLocked = !identity.canWrite;
   const [completeActorId, setCompleteActorId] = useState('');
   const [reviewActorId, setReviewActorId] = useState('');
   const [reviewNote, setReviewNote] = useState('');
-  const [selfAcceptOpen, setSelfAcceptOpen] = useState(false);
-  const [deliverySummary, setDeliverySummary] = useState('');
-  const [deliveryDeliverable, setDeliveryDeliverable] = useState('');
-  const [deliveryPaths, setDeliveryPaths] = useState('');
   const resetState = () => {
-    setReviewNote(''); setSelfAcceptOpen(false);
-    setDeliverySummary(''); setDeliveryDeliverable(''); setDeliveryPaths('');
+    setReviewNote('');
     setCompleteActorId(''); setReviewActorId('');
   };
   const invalidateKeys = [queryKeys.allTasks()];
   const completeMutation = useHubMutation({ invalidateKeys,
     mutationFn: (actor: ActorRef | undefined) => client.completeTask(task.id, actor ? { completedBy: actor } : {}), onSuccess: resetState });
   const reviewMutation = useHubMutation({ invalidateKeys,
-    mutationFn: (vars: { outcome: 'accept' | 'reject'; note: string; actor?: ActorRef; delivery?: Delivery }) =>
+    mutationFn: (vars: { outcome: 'accept' | 'reject'; note: string; actor?: ActorRef }) =>
       client.reviewTask(task.id, { expectedRevision: task.revision ?? 0, outcome: vars.outcome,
-        reviewedBy: vars.actor, note: vars.note, delivery: vars.delivery }), onSuccess: resetState });
+        reviewedBy: vars.actor, note: vars.note }), onSuccess: resetState });
   const claimMutation = useHubMutation({ invalidateKeys,
     mutationFn: () => client.claimTask(task.id, { memberId: identity.session?.memberId }) });
   const actionError = completeMutation.error ?? reviewMutation.error ?? claimMutation.error ?? null;
   const sessionId = identity.session?.memberId;
-  const selfAccept = Boolean(identity.session && !task.weekLinks?.length && !task.reviewerIds?.length
-    && task.status === 'done' && task.completedBy?.id === identity.session.memberId);
   const reviewers = members.filter(member => canReviewTask(task, member.id, members));
   const canReview = Boolean(sessionId && canReviewTask(task, sessionId, members));
   const canComplete = Boolean(task.ownerId && (!sessionId || task.ownerId === sessionId || identity.session?.projectManager));
   const completeActor = (): ActorRef | undefined => isIdentity ? undefined : toActor(members, completeActorId);
   const reviewActor = (): ActorRef | undefined => isIdentity ? undefined : toActor(members, reviewActorId);
   return {
-    isIdentity, writeLocked, reviewers, canReview, selfAccept, canComplete, actionError,
-    reviewNote, setReviewNote,
-    selfAcceptOpen, setSelfAcceptOpen, deliverySummary, setDeliverySummary,
-    deliveryDeliverable, setDeliveryDeliverable, deliveryPaths, setDeliveryPaths,
+    isIdentity, writeLocked, reviewers, canReview, canComplete, actionError, reviewNote, setReviewNote,
     completeActorId, setCompleteActorId, reviewActorId, setReviewActorId,
+    reviewOperatorId: isIdentity ? sessionId ?? '' : reviewActorId,
     completeMutation, reviewMutation, claimMutation, completeActor, reviewActor,
   };
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACCEPTANCE_CUTOFF, canReviewTask, CreateTaskRequestSchema, DeliverySchema, deriveTaskAcceptance,
-  getWeekKey, ReviewTaskRequestSchema, selectTeamTasks, shanghaiDateKey, weekEndDateKey, weekStartDateKey,
+  ACCEPTANCE_CUTOFF, canReviewTask, CreateTaskRequestSchema, deriveTaskAcceptance,
+  getWeekKey, ReviewTaskRequestSchema, selectTeamTasks, shanghaiDateKey, TaskSchema,
+  SelfReportTaskRequestSchema, UpdateSelfTaskRequestSchema, weekEndDateKey, weekStartDateKey,
 } from '../src/index.js';
 import type { MemberPublic, Task, TaskWithMeta } from '../src/index.js';
 
@@ -85,9 +86,24 @@ describe('v1 task contracts', () => {
     const parsed = ReviewTaskRequestSchema.parse({ outcome, note: '  已核对  ' });
     expect(parsed.note).toBe('已核对');
   });
-  it('requires complete delivery evidence', () => {
-    expect(DeliverySchema.safeParse({ summary: '', deliverable: '', paths: [] }).success).toBe(false);
-    expect(DeliverySchema.parse({ summary: '完成', deliverable: '代码', paths: ['src/a.ts'] }).paths).toEqual(['src/a.ts']);
+  it('drops retired reviewer and delivery fields while preserving legacy activity', () => {
+    const legacy = TaskSchema.parse({
+      ...task({ status: 'done', activity: [{ kind: 'reviewersChanged', at: '2026-11-01T00:00:00.000Z',
+        by: { id: 'creator', displayName: 'creator', source: 'console' }, reviewerIds: ['old-reviewer'] }] }),
+      reviewerIds: ['old-reviewer'], delivery: { summary: '旧交付', deliverable: '旧交付物', paths: ['old.ts'] },
+    });
+    expect(legacy).not.toHaveProperty('reviewerIds');
+    expect(legacy).not.toHaveProperty('delivery');
+    expect(legacy.activity?.[0]).toMatchObject({ kind: 'reviewersChanged', reviewerIds: ['old-reviewer'] });
+
+    const selfReport = SelfReportTaskRequestSchema.parse({ groupId: 'grp-1', title: '任务', rawSummary: '摘要',
+      intrinsicComplexity: 'normal', reviewerIds: ['old-reviewer'] });
+    const update = UpdateSelfTaskRequestSchema.parse({ expectedRevision: 0, title: '新标题', reviewerIds: ['old-reviewer'] });
+    const review = ReviewTaskRequestSchema.parse({ outcome: 'accept', note: '已核对',
+      delivery: { summary: '旧交付', deliverable: '旧交付物', paths: ['old.ts'] } });
+    expect(selfReport).not.toHaveProperty('reviewerIds');
+    expect(update).not.toHaveProperty('reviewerIds');
+    expect(review).not.toHaveProperty('delivery');
   });
   it('keeps planned dates optional while rejecting reversed ranges at the API boundary', () => {
     const base = { groupId: 'grp-1', title: '任务', rawSummary: '摘要', ownerId: null, collaboratorIds: [], intrinsicComplexity: 'normal' };

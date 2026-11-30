@@ -37,11 +37,6 @@ export type MemberGrade = z.infer<typeof MemberGradeSchema>;
 export const TaskStatusSchema = z.enum(['pending', 'inProgress', 'blocked', 'done', 'shelved']);
 export const TaskComplexitySchema = z.enum(['trivial', 'normal', 'hard']);
 export const RobotTargetSchema = z.enum(['R1', 'R2', 'shared']);
-export const DeliverySchema = z.object({
-  summary: z.string().trim().min(1).max(500),
-  deliverable: z.string().trim().min(1).max(500),
-  paths: z.array(z.string().trim().min(1)).min(1).max(20),
-});
 export const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -85,7 +80,6 @@ export const TaskObjectSchema = z.object({
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
   createdBy: ActorRefSchema.optional(),
-  reviewerIds: z.array(z.string().min(1)).optional(),
   revision: z.number().int().nonnegative().optional(),
   activity: z.array(ActivitySchema).optional(),
   claimedAt: isoDateTimeSchema.optional(),
@@ -93,7 +87,6 @@ export const TaskObjectSchema = z.object({
   completedAt: isoDateTimeSchema.optional(),
   reviewedBy: ActorRefSchema.optional(),
   reviewedAt: isoDateTimeSchema.optional(),
-  delivery: DeliverySchema.optional(),
   reviewNote: z.string().min(1).optional(),
   weekLinks: z.array(WeekLinkSchema).optional(),
   transitions: z.array(TransitionSchema).optional(),
@@ -127,7 +120,6 @@ export type TaskWithMeta = z.infer<typeof TaskWithMetaSchema>;
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 export type TaskComplexity = z.infer<typeof TaskComplexitySchema>;
 export type RobotTarget = z.infer<typeof RobotTargetSchema>;
-export type Delivery = z.infer<typeof DeliverySchema>;
 export type TasksQuery = z.infer<typeof TasksQuerySchema>;
 
 export type TaskAcceptanceState = 'notDone' | 'awaitingReview' | 'accepted';

@@ -6,7 +6,7 @@ import { createTestHub, login, memberId, TEST_PASSWORDS, type TestHub } from './
 let hub: TestHub | undefined;
 afterEach(async () => { if (hub) await hub.close(); hub = undefined; });
 describe('v1 task lifecycle', () => {
-  it('logs in with PIN and persists create → complete → delivery → accept → reopen', async () => {
+  it('logs in with PIN and persists create → complete → accept → reopen', async () => {
     hub = createTestHub();
     const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
     const groupId = hub.system.listGroups()[0].id;
@@ -26,17 +26,17 @@ describe('v1 task lifecycle', () => {
     expect(missing.statusCode).toBe(400);
     expect(missing.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
     const reviewed = await hub.app.inject({ method: 'POST', url: `/api/tasks/${task.id}/review`, headers: { cookie }, payload: {
-      outcome: 'accept', note: '交付与测试均已核对', delivery: { summary: '完成驱动优化', deliverable: '固件与测试记录', paths: ['src/driver.c', 'tests/driver.test.c'] },
+      outcome: 'accept', note: '交付与测试均已核对',
     } });
     expect(reviewed.statusCode).toBe(200);
     expect(reviewed.json().task.reviewedBy.displayName).toBe('owner');
-    expect(reviewed.json().task.delivery.paths).toHaveLength(2);
+    expect(reviewed.json().task.reviewNote).toBe('交付与测试均已核对');
     await hub.app.close();
     hub.app = buildHubServer({ database: hub.database, clock: new FixedClock(new Date('2026-11-17T04:00:00.000Z')) });
     const refreshed = await hub.app.inject({ method: 'GET', url: '/api/tasks?scope=mine', headers: { cookie } });
     expect(refreshed.statusCode).toBe(200);
     expect(refreshed.json().tasks[0]).toMatchObject({ id: task.id, status: 'done', plannedStart: '2026-11-16', plannedEnd: '2026-11-22' });
-    expect(refreshed.json().tasks[0].delivery.summary).toBe('完成驱动优化');
+    expect(refreshed.json().tasks[0].reviewNote).toBe('交付与测试均已核对');
     const publicMembers = await hub.app.inject({ method: 'GET', url: '/api/members', headers: { cookie } });
     expect(JSON.stringify(publicMembers.body)).not.toContain('pinHash');
     expect(JSON.stringify(publicMembers.body)).not.toContain(TEST_PASSWORDS.owner);

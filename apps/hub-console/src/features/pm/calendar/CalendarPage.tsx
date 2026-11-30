@@ -109,7 +109,7 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
     <SideDrawer placement="center" open={!!currentTask} onClose={() => setSelected(null)} title={currentTask?.title ?? t('week.details')}>
       {currentTask && <TaskDetailDrawer key={currentTask.id} client={client} source={source} task={currentTask} groups={groups} members={members} identity={identity} />}
     </SideDrawer>
-    <CalendarTaskDrawer client={client} open={createOpen} week={tasksQuery.data?.currentWeek ?? localWeek} groups={groups} members={members} memberId={identity.session?.memberId ?? ''}
+    <CalendarTaskDrawer client={client} open={createOpen} week={tasksQuery.data?.currentWeek ?? localWeek} groups={groups} memberId={identity.session?.memberId ?? ''}
       defaultPlannedStart={createDates.start} defaultPlannedEnd={createDates.end} onClose={() => setCreateOpen(false)} />
   </div>;
 }

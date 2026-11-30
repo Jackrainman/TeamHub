@@ -9,7 +9,7 @@ export const zhPm = {
   'pm.robot.shared': '共享',
 
   'pool.acceptance.notDone': '未完成',
-  'pool.acceptance.awaitingReview': '待学长验收',
+  'pool.acceptance.awaitingReview': '待验收',
   'pool.acceptance.accepted': '已验收',
   'pool.fact.owner': '负责人',
 
@@ -17,11 +17,6 @@ export const zhPm = {
 
   'pool.fact.completed': '完成人',
   'pool.fact.reviewed': '验收人',
-  'delivery.title': '交付记录',
-  'delivery.summary': '完成内容',
-  'delivery.deliverable': '交付物',
-  'delivery.paths': '文件位置',
-  'delivery.empty': '无交付记录',
   'pool.fact.rejected': '被打回',
 
   'pool.action.operator': '操作人',
@@ -31,9 +26,8 @@ export const zhPm = {
   'pool.action.accept': '验收通过',
   'pool.action.reject': '打回',
 
-  'pool.action.rejectReason': '打回理由',
-  'pool.action.rejectConfirm': '确认打回',
   'pool.action.reviewNote': '验收说明',
+  'pool.action.reviewGroups': '任务组：{taskGroup}；操作者组：{operatorGroup}',
 
   'pool.action.error': '操作失败：{detail}',
 
@@ -66,11 +60,6 @@ export const enPm = {
 
   'pool.fact.completed': 'Completed by',
   'pool.fact.reviewed': 'Reviewed by',
-  'delivery.title': 'Delivery record',
-  'delivery.summary': 'Work completed',
-  'delivery.deliverable': 'Deliverable',
-  'delivery.paths': 'File paths',
-  'delivery.empty': 'No delivery record',
   'pool.fact.rejected': 'Sent back',
 
   'pool.action.operator': 'Acting as',
@@ -80,9 +69,8 @@ export const enPm = {
   'pool.action.accept': 'Accept',
   'pool.action.reject': 'Send back',
 
-  'pool.action.rejectReason': 'Send-back reason',
-  'pool.action.rejectConfirm': 'Confirm send-back',
   'pool.action.reviewNote': 'Review note',
+  'pool.action.reviewGroups': 'Task group: {taskGroup}; operator group: {operatorGroup}',
 
   'pool.action.error': 'Action failed: {detail}',
 

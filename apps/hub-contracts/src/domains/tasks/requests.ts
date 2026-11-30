@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ActorRefSchema } from '../../common.js';
-import { DateKeySchema, DeliverySchema, MemberPublicSchema, MemberRoleSchema, TaskObjectSchema, TaskSchema, TaskStatusSchema } from './model.js';
+import { DateKeySchema, MemberPublicSchema, MemberRoleSchema, TaskObjectSchema, TaskSchema, TaskStatusSchema } from './model.js';
 import { isValidWeekKey } from './week.js';
 
 const taskResponse = z.object({ task: TaskSchema });
@@ -18,14 +18,12 @@ function validateDateOrder(value: { plannedStart?: string | null; plannedEnd?: s
 }
 export const CreateTaskRequestSchema = CreateTaskObjectSchema.superRefine(validateDateOrder);
 export const CreateTaskResponseSchema = taskResponse;
-export const SelfReportTaskRequestSchema = CreateTaskObjectSchema.omit({ ownerId: true, collaboratorIds: true, status: true }).extend({
-  reviewerIds: z.array(z.string().min(1)).max(100).optional(),
-}).superRefine(validateDateOrder);
+export const SelfReportTaskRequestSchema = CreateTaskObjectSchema.omit({ ownerId: true, collaboratorIds: true, status: true })
+  .superRefine(validateDateOrder);
 export const UpdateSelfTaskRequestSchema = z.object({
   expectedRevision: z.number().int().nonnegative(),
   title: z.string().trim().min(1).optional(),
   rawSummary: z.string().trim().min(1).optional(),
-  reviewerIds: z.array(z.string().min(1)).max(100).optional(),
   plannedStart: DateKeySchema.nullable().optional(),
   plannedEnd: DateKeySchema.nullable().optional(),
 }).refine((value) => Object.keys(value).some((key) => key !== 'expectedRevision'), 'No changes supplied').superRefine(validateDateOrder);
@@ -50,7 +48,6 @@ export const ReviewTaskRequestSchema = z.object({
   expectedRevision: revision, outcome: z.enum(['accept', 'reject']), reviewedBy: actor,
   note: z.string().refine((value) => !/[\r\n]/.test(value), '验收说明必须为单行')
     .transform((value) => value.trim()).pipe(z.string().min(1, '请填写验收说明')),
-  delivery: DeliverySchema.optional(),
 });
 export const ReviewTaskResponseSchema = taskResponse;
 export const CreateGroupRequestSchema = z.object({ name: z.string().trim().min(1) });

@@ -70,13 +70,6 @@ export const zhBase = {
   'rail.empty.title': '清单为空',
   'rail.empty.desc': '当前筛选下没有任务。',
   'rail.complete': '标记完成',
-  'rail.selfAccept.action': '自己验收',
-  'rail.selfAccept.title': '自证验收',
-  'rail.selfAccept.summary': '完成内容',
-  'rail.selfAccept.deliverable': '交付物',
-  'rail.selfAccept.paths': '文件位置（一行一个）',
-  'rail.selfAccept.hint': '三项均为必填；文件位置请一行填一个。',
-  'rail.selfAccept.submit': '提交验收',
 
 };
 
@@ -153,12 +146,5 @@ export const enBase = {
   'rail.empty.title': 'Nothing here',
   'rail.empty.desc': 'No tasks match these filters.',
   'rail.complete': 'Mark complete',
-  'rail.selfAccept.action': 'Accept completion',
-  'rail.selfAccept.title': 'Self-acceptance',
-  'rail.selfAccept.summary': 'Work completed',
-  'rail.selfAccept.deliverable': 'Deliverable',
-  'rail.selfAccept.paths': 'File paths (one per line)',
-  'rail.selfAccept.hint': 'All three fields are required; enter one file path per line.',
-  'rail.selfAccept.submit': 'Submit acceptance',
 
 };

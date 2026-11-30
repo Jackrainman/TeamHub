@@ -121,14 +121,3 @@
 .badge--xs { padding: 0 var(--space-1); font-size: var(--text-2xs); }
 .task-rail__state { padding: var(--space-5) var(--space-3); color: var(--muted); text-align: center; }
 .task-rail__error { margin: 0; color: var(--red); font-size: var(--text-2xs); }
-.task-detail__delivery h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
-.task-detail__delivery dl { display: grid; gap: var(--space-2); margin: 0; }
-.task-detail__delivery dt { color: var(--muted); font-size: var(--text-sm); }
-.task-detail__delivery dd { margin: var(--space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.task-detail__delivery ul { margin: 0; padding-left: var(--space-4); }
-.task-detail__self-accept { display: grid; gap: var(--space-4); }
-.self-accept-form__hint { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
-/* 标签↔输入框 6→8（--space-2），最后字段↔提交 16→24（--space-4 + --space-2）；
-   字段之间仍为 --space-4，字段区间距净高度不增。 */
-.task-detail__self-accept .kb-field { gap: var(--space-2); }
-.task-detail__self-accept > .btn { margin-top: var(--space-2); }

@@ -170,13 +170,19 @@ describe('task review authorization and audit', () => {
     expect(target.database.db.getRow<Task>('tasks', task.id)).toMatchObject({ title: '验收权限任务', status: 'inProgress', revision: 0 });
   });
 
-  it('keeps legacy reviewersChanged activity readable', async () => {
+  it('keeps legacy reviewersChanged activity readable while dropping retired task fields', async () => {
     const target = await setup();
     const owner = await login(target.app, 'owner', TEST_PASSWORDS.owner);
     const task = seedTask(target, { activity: [{ kind: 'reviewersChanged', at: NOW, by: actor(target, 'owner'), reviewerIds: [LEAD.id] }] });
+    const stored = target.database.db.getRow<Task>('tasks', task.id)!;
+    target.database.db.updateRow('tasks', task.id, { ...stored, reviewerIds: [LEAD.id],
+      delivery: { summary: '旧交付', deliverable: '旧交付物', paths: ['old.ts'] } });
     const response = await target.app.inject({ method: 'GET', url: '/api/tasks', headers: { cookie: owner } });
     expect(response.statusCode).toBe(200);
-    expect(response.json().tasks.find((item: Task) => item.id === task.id).activity).toContainEqual({
+    const returned = response.json().tasks.find((item: Task) => item.id === task.id);
+    expect(returned).not.toHaveProperty('reviewerIds');
+    expect(returned).not.toHaveProperty('delivery');
+    expect(returned.activity).toContainEqual({
       kind: 'reviewersChanged', at: NOW, by: actor(target, 'owner'), reviewerIds: [LEAD.id],
     });
   });

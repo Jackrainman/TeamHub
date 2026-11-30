@@ -19,13 +19,13 @@ const task: TaskWithMeta = {
 function renderPanel(reviewNote: string): string {
   const actions = {
     isIdentity: true, writeLocked: false, canReview: true, canComplete: false, reviewers: [member],
-    selfAccept: false, rejectOpen: false, reviewNote, setReviewNote: () => {},
-    completeActorId: '', reviewActorId: '', completeMutation: { isPending: false, error: null },
+    reviewNote, setReviewNote: () => {},
+    completeActorId: '', reviewActorId: '', reviewOperatorId: member.id, completeMutation: { isPending: false, error: null },
     reviewMutation: { isPending: false, error: null }, claimMutation: { isPending: false, error: null },
     actionError: null,
   } as unknown as ReturnType<typeof useTaskActions>;
   return renderToStaticMarkup(<LanguageProvider>
-    <TaskActionsPanel actions={actions} task={task} members={[member]} acceptance="awaitingReview" />
+    <TaskActionsPanel actions={actions} task={task} members={[member]} groups={[{ id: 'grp-1', name: '电路', kind: 'custom' }]} acceptance="awaitingReview" />
   </LanguageProvider>);
 }
 
@@ -38,6 +38,8 @@ describe('TaskActionsPanel review form', () => {
     expect(html).toContain('aria-required="true"');
     expect(html).toContain('验收通过');
     expect(html).toContain('打回');
+    expect(html).toContain('任务组：电路');
+    expect(html).toContain('操作者组：电路');
     expect(html).not.toContain('确认打回');
   });
 });

@@ -3,7 +3,7 @@ import {
   shanghaiDateKey, taskAuthorId, TaskSchema,
 } from '@teamhub/hub-contracts';
 import type {
-  ActorRef, CreateTaskRequest, Delivery, MemberPublic, ReviewTaskRequest,
+  ActorRef, CreateTaskRequest, MemberPublic, ReviewTaskRequest,
   ScheduleTaskRequest, SelfReportTaskRequest, Task, TaskStatus, UpdateSelfTaskRequest,
 } from '@teamhub/hub-contracts';
 import type { Clock } from '../../clock.js';
@@ -11,10 +11,10 @@ import type { TasksRepository } from './repository.js';
 import type { TaskDirectoryPort } from './public.js';
 
 export type TaskOutcome<T> = { ok: true; value: T } | {
-  ok: false; status: 400 | 403 | 404 | 409; code: 'VALIDATION_FAILED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'DELIVERY_REQUIRED'; detail: string;
+  ok: false; status: 400 | 403 | 404 | 409; code: 'VALIDATION_FAILED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'; detail: string;
 };
 const ok = <T>(value: T): TaskOutcome<T> => ({ ok: true, value });
-const failure = <T>(status: 400 | 403 | 404 | 409, detail: string, code: 'VALIDATION_FAILED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'DELIVERY_REQUIRED' = status === 400 ? 'VALIDATION_FAILED' : status === 403 ? 'FORBIDDEN' : status === 404 ? 'NOT_FOUND' : 'CONFLICT'): TaskOutcome<T> => ({ ok: false, status, code, detail });
+const failure = <T>(status: 400 | 403 | 404 | 409, detail: string, code: 'VALIDATION_FAILED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' = status === 400 ? 'VALIDATION_FAILED' : status === 403 ? 'FORBIDDEN' : status === 404 ? 'NOT_FOUND' : 'CONFLICT'): TaskOutcome<T> => ({ ok: false, status, code, detail });
 
 export class TasksService {
   constructor(private readonly repository: TasksRepository, private readonly directory: TaskDirectoryPort, private readonly clock: Clock) {}
@@ -30,10 +30,6 @@ export class TasksService {
     return members.some((member) => member.id === actor.id && member.projectManager === true);
   }
   private validGroup(id: string): boolean { return this.directory.listGroups().some((group) => group.id === id); }
-  private validReviewers(ids: readonly string[] | undefined, actorId: string, task?: Task): boolean {
-    const members: MemberPublic[] = this.directory.listMembers();
-    return !ids?.some((id) => id === actorId || id === task?.ownerId || id === task?.completedBy?.id || !members.some((member) => member.id === id));
-  }
   listTasks(query?: { q?: string; scope?: 'mine' | 'team' }, actor?: ActorRef): Task[] {
     const needle = query?.q?.toLowerCase();
     return this.repository.listTasks().filter((task) => {
@@ -60,15 +56,13 @@ export class TasksService {
   selfReportTask(weekKey: string, input: SelfReportTaskRequest, actor: ActorRef): TaskOutcome<Task> {
     if (!isCurrentWeek(weekKey, this.clock.now())) return failure(400, 'Only the current week is writable');
     if (!this.validGroup(input.groupId)) return failure(400, 'Valid group required');
-    if (!this.validReviewers(input.reviewerIds, actor.id)) return failure(400, '请选择其他名册成员作为验收人');
     const now = this.now();
     const task = TaskSchema.parse({
       ...input, id: this.nextId(), ownerId: actor.id, collaboratorIds: [], status: 'inProgress',
       createdAt: now, updatedAt: now,
-      createdBy: actor, claimedAt: now, reviewerIds: [...new Set(input.reviewerIds ?? [])],
+      createdBy: actor, claimedAt: now,
       weekLinks: [{ weekKey, linkedAt: now, linkedBy: actor }], revision: 0,
-      activity: [{ kind: 'created', at: now, by: actor, title: input.title, rawSummary: input.rawSummary,
-        reviewerIds: [...new Set(input.reviewerIds ?? [])] }],
+      activity: [{ kind: 'created', at: now, by: actor, title: input.title, rawSummary: input.rawSummary }],
       transitions: [{ from: null, to: 'inProgress', at: now, by: actor }],
     });
     return ok(this.repository.createTask(task));
@@ -78,7 +72,6 @@ export class TasksService {
     if (!task) return failure(404, 'task not found');
     if (task.revision !== input.expectedRevision && (task.revision ?? 0) !== input.expectedRevision) return failure(409, '任务已更新，请刷新后再提交');
     if (taskAuthorId(task) !== actor.id && task.ownerId !== actor.id && !this.isAdmin(actor)) return failure(403, '只有作者、负责人或管理员可以修改任务');
-    if (!this.validReviewers(input.reviewerIds, taskAuthorId(task) ?? actor.id, task)) return failure(400, '请选择作者和完成人之外的名册成员');
     const plannedStart = input.plannedStart === undefined ? task.plannedStart : input.plannedStart;
     const plannedEnd = input.plannedEnd === undefined ? task.plannedEnd : input.plannedEnd;
     if (plannedStart && plannedEnd && plannedEnd < plannedStart) return failure(400, 'plannedEnd must not be earlier than plannedStart');
@@ -86,11 +79,9 @@ export class TasksService {
     const updated = this.repository.updateTask(taskId, (current) => ({
       ...current, ...(input.title !== undefined ? { title: input.title } : {}),
       ...(input.rawSummary !== undefined ? { rawSummary: input.rawSummary } : {}),
-      ...(input.reviewerIds !== undefined ? { reviewerIds: [...new Set(input.reviewerIds)] } : {}),
       plannedStart, plannedEnd, revision: (current.revision ?? 0) + 1, updatedAt: at,
       activity: [...(current.activity ?? []), { kind: 'edited' as const, at, by: actor,
-        title: input.title ?? current.title, rawSummary: input.rawSummary ?? current.rawSummary,
-        reviewerIds: input.reviewerIds ?? current.reviewerIds }],
+        title: input.title ?? current.title, rawSummary: input.rawSummary ?? current.rawSummary }],
     }));
     return updated ? ok(updated) : failure(404, 'task not found');
   }
@@ -153,7 +144,7 @@ export class TasksService {
     if (!task.ownerId || (task.ownerId !== actor.id && !this.isAdmin(actor))) return failure(403, 'Only the owner may complete a task');
     const at = this.now();
     return ok(this.repository.updateTask(taskId, (current) => {
-      const { reviewedBy: _reviewedBy, reviewedAt: _reviewedAt, reviewNote: _note, delivery: _delivery, ...rest } = current;
+      const { reviewedBy: _reviewedBy, reviewedAt: _reviewedAt, reviewNote: _note, ...rest } = current;
       return { ...rest, status: 'done', completedBy: actor, completedAt: at,
         revision: (current.revision ?? 0) + 1, updatedAt: at,
         transitions: [...(current.transitions ?? []), { from: current.status, to: 'done' as const, at, by: actor }] };
@@ -182,13 +173,12 @@ export class TasksService {
     if (!note || /[\r\n]/.test(input.note ?? '')) return failure(400, '请填写单行验收说明');
     if (!canReviewTask(task, actor.id, this.directory.listMembers())) return failure(403, '只有创建人、组长或项目管理员可以验收');
     const at = this.now();
-    const delivery: Delivery | undefined = input.delivery ?? task.delivery;
     return ok(this.repository.updateTask(taskId, (current) => {
       const { reviewedBy: _reviewedBy, reviewedAt: _reviewedAt, reviewNote: _note, ...rest } = current;
       const rejecting = input.outcome === 'reject';
       return {
         ...rest, status: rejecting ? 'inProgress' : 'done', reviewNote: note,
-        ...(rejecting ? {} : { reviewedBy: actor, reviewedAt: at, delivery }),
+        ...(rejecting ? {} : { reviewedBy: actor, reviewedAt: at }),
         revision: (current.revision ?? 0) + 1, updatedAt: at,
         activity: [...(current.activity ?? []), { kind: rejecting ? 'rejected' as const : 'accepted' as const,
           at, by: actor, note }],
