@@ -13,8 +13,8 @@ import { Button } from '../../../shared/ui/Button';
 import { useQueryGuard } from '../../../shared/QueryGate';
 import { MonthView } from './MonthView';
 import { monthLabel } from './calendar-month';
-import { CalendarScopeToggle, type CalendarScope } from './CalendarScopeToggle';
-import { filterTasksByScope } from './model';
+import { CalendarScopeToggle, type TeamCalendarScope } from './CalendarScopeToggle';
+import { addDays, filterTasksByScope } from './model';
 import { useTodayKey } from './hooks';
 import { useCurrentWeek, useGroups, useTasks } from '../hooks';
 import { CalendarTaskDrawer } from './CalendarTaskDrawer';
@@ -23,15 +23,22 @@ import { TaskDetailDrawer } from '../TaskDetailDrawer';
 import { ResourceWeekMatrix } from './ResourceWeekMatrix';
 import { DualWeekView } from './DualWeekView';
 import { CalendarViewToggle } from './CalendarViewToggle';
-import { addDays } from './model';
 import {
-  CALENDAR_VIEW_STORAGE_KEY, resolveCalendarView, type CalendarView,
+  CALENDAR_SCOPE_STORAGE_KEY, CALENDAR_VIEW_STORAGE_KEY,
+  resolveCalendarScope, resolveCalendarView, type CalendarView,
 } from './scope-model';
 
-function initialCalendarScope(): CalendarScope {
-  if (typeof window === 'undefined') return 'team';
-  const stored = window.localStorage.getItem('teamhub.calendar.scope');
-  return stored === 'personal' || stored === 'group' || stored === 'team' ? stored : 'team';
+interface CalendarPageProps {
+  client: HubApiClient;
+  source: string;
+  identity: PageIdentityCtx;
+  todayOverride?: string;
+}
+
+function initialTeamCalendarScope(): TeamCalendarScope {
+  if (typeof window === 'undefined') return 'group';
+  try { return resolveCalendarScope(window.localStorage.getItem(CALENDAR_SCOPE_STORAGE_KEY)); }
+  catch { return 'group'; }
 }
 
 function initialCalendarView(): CalendarView {
@@ -41,16 +48,14 @@ function initialCalendarView(): CalendarView {
   return resolveCalendarView(window.location.search, stored);
 }
 
-export function CalendarPage({ client, source, identity, todayOverride }: {
-  client: HubApiClient; source: string; identity: PageIdentityCtx; todayOverride?: string;
-}): JSX.Element {
+function CalendarWorkspace({ client, source, identity, todayOverride, team }: CalendarPageProps & { team: boolean }): JSX.Element {
   const { t, lang } = useI18n();
   const queryClient = useQueryClient();
   const today = useTodayKey(todayOverride);
   const localWeek = useCurrentWeek();
   const [anchor, setAnchor] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
-  const [scope, setScope] = useState<CalendarScope>(initialCalendarScope);
-  const [view, setView] = useState<CalendarView>(initialCalendarView);
+  const [scope, setScope] = useState<TeamCalendarScope>(() => team ? initialTeamCalendarScope() : 'group');
+  const [view, setView] = useState<CalendarView>(() => team ? initialCalendarView() : 'a');
   const tasksQuery = useTasks(client, source);
   const groupsQuery = useGroups(client, source);
   const membersQuery = useMembers(client, 'calendar');
@@ -59,15 +64,15 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
   const [createDates, setCreateDates] = useState<{ start?: string; end?: string }>({});
   const gate = useQueryGuard(tasksQuery, t('calendar.loading'), t('calendar.error'));
   const allTasks = gate.data?.tasks ?? [];
-  const tasks = filterTasksByScope(allTasks, scope, identity.session?.memberId, identity.session?.groupId);
-  const scopeEmpty = scope !== 'team' && tasks.length === 0 && allTasks.length > 0;
+  const tasks = filterTasksByScope(allTasks, team ? scope : 'personal', identity.session?.memberId, identity.session?.groupId);
+  const scopeEmpty = tasks.length === 0 && allTasks.length > 0 && (!team || scope === 'group');
   const lockHint = identity.canWrite ? null : t('identity.writeHint');
   const groups = groupsQuery.data?.groups ?? [];
   const members = membersQuery.data?.members ?? [];
   const currentTask = selected ? allTasks.find(task => task.id === selected.id) ?? selected : null;
-  function changeScope(next: CalendarScope): void {
+  function changeScope(next: TeamCalendarScope): void {
     setScope(next);
-    window.localStorage.setItem('teamhub.calendar.scope', next);
+    try { window.localStorage.setItem(CALENDAR_SCOPE_STORAGE_KEY, next); } catch { /* keep the in-memory choice */ }
   }
   function changeView(next: CalendarView): void {
     setView(next);
@@ -110,10 +115,10 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tasks(source) });
     }
   }
-  return <div className="calendar-page" data-today={today}>
+  return <div className="calendar-page" data-today={today} data-calendar-mode={team ? 'team' : 'personal'}>
     <header className="calendar-toolbar">
       <div className="calendar-toolbar__lead">
-        <h1 className="calendar-title">{t('expected.nav.calendar')}</h1>
+        <h1 className="calendar-title">{t(team ? 'expected.nav.schedule' : 'expected.nav.calendar')}</h1>
         <nav className="calendar-month-nav" aria-label={t('calendar.month.label', { year: anchor.year, month: anchor.month })}>
           <button type="button" className="calendar-nav-button" data-action="prev" aria-label={t('calendar.month.prev')} onClick={() => setAnchor(current => current.month === 1 ? { year: current.year - 1, month: 12 } : { ...current, month: current.month - 1 })}><ChevronLeft size={16} aria-hidden="true" /></button>
           <strong className="calendar-month-current">{monthLabel(anchor.year, anchor.month, lang)}</strong>
@@ -122,14 +127,13 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
         <button type="button" className="btn btn--ghost btn--sm calendar-today-button" data-action="today" aria-label={t('calendar.month.today')} onClick={() => setAnchor({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })}>{t('calendar.today')}</button>
       </div>
       <div className="calendar-toolbar__actions">
-        {scope !== 'personal' ? <CalendarViewToggle value={view} onChange={changeView} /> : null}
-        <CalendarScopeToggle value={scope} onChange={changeScope} />
+        {team ? <><CalendarViewToggle value={view} onChange={changeView} /><CalendarScopeToggle value={scope} onChange={changeScope} /></> : null}
         <Button variant="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} data-action="create-task" disabled={!identity.canWrite || !identity.session} title={lockHint ?? undefined} onClick={createBlank}>{t('calendar.task.create')}</Button>
       </div>
     </header>
     {gate.guard ? gate.guard : gate.data ? <>
-      {scopeEmpty ? <div className="calendar-scope-empty" data-empty-scope={scope}>{t(scope === 'personal' ? 'calendar.empty.scope.personal' : 'calendar.empty.scope.group')}</div>
-        : scope === 'personal' ? <MonthView year={anchor.year} month={anchor.month} tasks={tasks} today={today}
+      {scopeEmpty ? <div className="calendar-scope-empty" data-empty-scope={team ? scope : 'personal'}>{t(team ? 'calendar.empty.scope.group' : 'calendar.empty.scope.personal')}</div>
+        : !team ? <MonthView year={anchor.year} month={anchor.month} tasks={tasks} today={today}
           canCreate={identity.canWrite && !!identity.session} canSchedule={identity.canWrite && !!identity.session}
           onOpen={setSelected} onCreateDay={createOnDay} onSchedule={rescheduleTask} />
         : view === 'c' ? <DualWeekView year={anchor.year} month={anchor.month} tasks={tasks} groups={groups} members={members}
@@ -147,4 +151,12 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
     <CalendarTaskDrawer client={client} open={createOpen} week={tasksQuery.data?.currentWeek ?? localWeek} groups={groups} memberId={identity.session?.memberId ?? ''}
       defaultPlannedStart={createDates.start} defaultPlannedEnd={createDates.end} onClose={() => setCreateOpen(false)} />
   </div>;
+}
+
+export function CalendarPage(props: CalendarPageProps): JSX.Element {
+  return <CalendarWorkspace {...props} team={false} />;
+}
+
+export function TeamSchedulePage(props: CalendarPageProps): JSX.Element {
+  return <CalendarWorkspace {...props} team />;
 }

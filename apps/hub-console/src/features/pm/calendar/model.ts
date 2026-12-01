@@ -1,6 +1,7 @@
 import type { Task } from '@teamhub/hub-contracts';
 
 export type CalendarScope = 'personal' | 'group' | 'team';
+export type TeamCalendarScope = Exclude<CalendarScope, 'personal'>;
 export function filterTasksByScope(tasks: readonly Task[], scope: CalendarScope, me: string | null | undefined, myGroupId: string | null | undefined): Task[] {
   if (scope === 'personal') {
     if (!me) return [];

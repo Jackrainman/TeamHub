@@ -1,9 +1,14 @@
 import type { MemberPublic, Task } from '@teamhub/hub-contracts';
-import { addDays, dateKeyOf, dayNumber, mondayOf } from './model';
+import { addDays, dateKeyOf, dayNumber, mondayOf, type TeamCalendarScope } from './model';
 
 export type CalendarView = 'a' | 'b' | 'c';
+export const CALENDAR_SCOPE_STORAGE_KEY = 'teamhub.calendar.scope';
 export const CALENDAR_VIEW_STORAGE_KEY = 'teamhub.calendar.view';
 export const OVERLOAD_TASK_LIMIT = 3;
+
+export function resolveCalendarScope(stored: string | null): TeamCalendarScope {
+  return stored === 'team' ? 'team' : 'group';
+}
 
 export function normalizeCalendarView(value: string | null | undefined): CalendarView | null {
   return value === 'a' || value === 'b' || value === 'c' ? value : null;

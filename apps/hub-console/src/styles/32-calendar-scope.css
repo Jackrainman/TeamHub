@@ -20,6 +20,7 @@
   background: var(--surface);
 }
 .calendar-scope-grid > [role="rowgroup"],
+#calendar-idle-groups,
 .calendar-scope-group,
 .calendar-scope-person-wrap {
   display: contents;
@@ -110,6 +111,30 @@
   background: var(--surface-raised);
 }
 .calendar-scope-row--rollup .calendar-scope-rowheader { background: var(--surface); }
+.calendar-scope-row--idle { min-height: 36px; background: var(--surface-muted); }
+.calendar-scope-row--idle .calendar-scope-rowheader {
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface-muted);
+}
+.calendar-scope-idle-toggle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.calendar-scope-idle-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.calendar-scope-idle-cell {
+  grid-column: 2 / -1;
+  border-right: 1px solid var(--cal-rule);
+  background: var(--surface-muted);
+}
 .calendar-scope-cell {
   position: relative;
   display: flex;
@@ -145,6 +170,9 @@
   align-items: center;
   gap: var(--space-1);
 }
+.calendar-scope-view[data-variant="a"] .calendar-scope-cell__content { flex-wrap: wrap; }
+.calendar-scope-view[data-variant="a"] .calendar-scope-cell__content > .calendar-scope-chip { flex: 1 1 52px; }
+.calendar-scope-view[data-variant="a"] .calendar-scope-summary { flex-wrap: wrap; }
 .calendar-scope-summary {
   display: flex;
   min-width: 0;

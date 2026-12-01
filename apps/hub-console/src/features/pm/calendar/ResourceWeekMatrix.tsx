@@ -35,6 +35,8 @@ interface CellProps {
   canSchedule: boolean;
   expanded: boolean;
   dropActive: boolean;
+  denoise: boolean;
+  visibleLimit: number;
   summary?: GroupWeekSummary;
   onToggle: () => void;
   onOpen: (task: Task) => void;
@@ -74,8 +76,9 @@ function MatrixCell(props: CellProps): JSX.Element {
   const { t } = useI18n();
   const { rowKey, weekStart, tasks, groupTone, expanded, summary } = props;
   const cellKey = `${rowKey}:${weekStart}`;
-  const first = tasks[0];
-  const hidden = Math.max(0, tasks.length - 1);
+  const visibleTasks = tasks.slice(0, props.visibleLimit);
+  const hidden = Math.max(0, tasks.length - visibleTasks.length);
+  const showSummary = summary && (!props.denoise || summary.taskCount > 0);
   function toggle(): void { if (tasks.length) props.onToggle(); }
   function onCellClick(event: MouseEvent<HTMLDivElement>): void {
     if (!(event.target as HTMLElement).closest('button')) toggle();
@@ -88,22 +91,30 @@ function MatrixCell(props: CellProps): JSX.Element {
     }
   }
   return <div className="calendar-scope-cell" role="gridcell" data-cell-key={cellKey}
-    data-week-start={weekStart} data-task-count={tasks.length} data-visible-count={first ? 1 : 0}
+    data-week-start={weekStart} data-task-count={tasks.length} data-visible-count={visibleTasks.length}
     data-collapsed-count={hidden} data-drop-target={props.dropActive || undefined}
     data-expanded={expanded} tabIndex={tasks.length ? 0 : undefined}
-    aria-label={t('calendar.matrix.cellAria', { count: tasks.length, start: weekStart })}
+    aria-label={props.denoise && tasks.length === 0
+      ? t('calendar.matrix.emptyCellAria', { start: weekStart })
+      : t('calendar.matrix.cellAria', { count: tasks.length, start: weekStart })}
     onClick={onCellClick} onKeyDown={onCellKeyDown}
     onDragOver={event => props.onDragOver(event, weekStart)} onDragLeave={props.onDragLeave}
     onDrop={event => props.onDrop(event, weekStart)}>
-    {summary ? <div className="calendar-scope-summary" data-overloaded={summary.overloadedCount > 0 || undefined}>
-      <span>{t('calendar.matrix.summaryTasksPeople', { tasks: summary.taskCount, people: summary.peopleCount })}</span>
-      <span>{t('calendar.matrix.summaryOverload', { count: summary.overloadedCount })}</span>
+    {showSummary ? <div className="calendar-scope-summary" data-overloaded={summary.overloadedCount > 0 || undefined}>
+      {props.denoise ? <>
+        <span>{t('calendar.matrix.summaryTasks', { count: summary.taskCount })}</span>
+        {summary.peopleCount > 0 ? <span>{t('calendar.matrix.memberCount', { count: summary.peopleCount })}</span> : null}
+        {summary.overloadedCount > 0 ? <span>{t('calendar.matrix.summaryOverload', { count: summary.overloadedCount })}</span> : null}
+      </> : <>
+        <span>{t('calendar.matrix.summaryTasksPeople', { tasks: summary.taskCount, people: summary.peopleCount })}</span>
+        <span>{t('calendar.matrix.summaryOverload', { count: summary.overloadedCount })}</span>
+      </>}
     </div> : null}
     <div className="calendar-scope-cell__content">
-      {first ? <TaskChip task={first} groupTone={groupTone} canSchedule={props.canSchedule}
-        onOpen={() => props.onOpen(first)}
-        onDragStart={event => props.onDragStart(event, first)} onDragEnd={props.onDragEnd}
-        onKeyDown={event => props.onChipKeyDown(event, first)} /> : null}
+      {visibleTasks.map(task => <TaskChip key={task.id} task={task} groupTone={groupTone} canSchedule={props.canSchedule}
+        onOpen={() => props.onOpen(task)}
+        onDragStart={event => props.onDragStart(event, task)} onDragEnd={props.onDragEnd}
+        onKeyDown={event => props.onChipKeyDown(event, task)} />)}
       {hidden ? <button type="button" className="calendar-scope-more" aria-expanded={expanded}
         aria-controls={`details-${cellKey}`} onClick={event => { event.stopPropagation(); props.onToggle(); }}>
         {t('calendar.matrix.more', { count: hidden })}
@@ -127,9 +138,17 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
   const { t } = useI18n();
   const weeks = useMemo(() => buildMonthGrid(props.year, props.month, props.today).weeks, [props.year, props.month, props.today]);
   const weekStarts = useMemo(() => weeks.map(week => week.weekStart), [weeks]);
-  const visibleGroups = useMemo(() => props.scope === 'group'
+  const scopedGroups = useMemo(() => props.scope === 'group'
     ? props.groups.filter(group => group.id === props.currentGroupId)
     : props.groups, [props.groups, props.scope, props.currentGroupId]);
+  const quietTeam = props.variant === 'a' && props.scope === 'team';
+  const activeGroups = useMemo(() => quietTeam ? scopedGroups.filter(group => {
+    const groupTasks = props.tasks.filter(task => task.groupId === group.id);
+    return weekStarts.some(weekStart => tasksInWeek(groupTasks, weekStart).length > 0);
+  }) : scopedGroups, [props.tasks, quietTeam, scopedGroups, weekStarts]);
+  const idleGroups = useMemo(() => quietTeam ? scopedGroups.filter(group => !activeGroups.includes(group)) : [],
+    [activeGroups, quietTeam, scopedGroups]);
+  const [showIdleGroups, setShowIdleGroups] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [expandedCell, setExpandedCell] = useState<string | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -155,6 +174,7 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
     return {
       rowKey, weekStart, tasks, groupTone: tone, summary,
       canCreate: props.canCreate, canSchedule: props.canSchedule,
+      denoise: props.variant === 'a', visibleLimit: props.variant === 'a' ? 2 : 1,
       expanded: expandedCell === key, dropActive: dropWeek === weekStart,
       onToggle: () => setExpandedCell(current => current === key ? null : key),
       onOpen: props.onOpen, onCreateWeek: props.onCreateWeek, onSchedule: props.onSchedule,
@@ -258,12 +278,30 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
       <div className="calendar-scope-rowheader" role="rowheader">
         <span className="calendar-scope-avatar" aria-hidden="true">{initials(member.displayName)}</span>
         <span className="calendar-scope-person-name">{member.displayName}</span>
-        <span className="calendar-scope-person-count">{t('calendar.matrix.personWeekTasks', { count: weekCount })}</span>
+        {props.variant === 'b' || weekCount > 0
+          ? <span className="calendar-scope-person-count">{t('calendar.matrix.personWeekTasks', { count: weekCount })}</span>
+          : null}
       </div>
       {weeks.map(week => <MatrixCell key={week.weekStart} {...cellProps(rowKey, week.weekStart,
         tasksInWeek(props.tasks, week.weekStart, member.id), tone)} />)}
     </div>;
   }
+
+  function renderGroup(group: Group): JSX.Element {
+    const members = props.members.filter(member => member.groupId === group.id);
+    const expanded = props.variant === 'b' || props.scope === 'group' || expandedGroups.has(group.id);
+    return <div className="calendar-scope-group" key={group.id} id={`group-members-${group.id}`}>
+      {groupRow(group)}
+      {expandedDetails(`group:${group.id}`, group.name, groupTone(group.id))}
+      {expanded ? members.map(member => <div className="calendar-scope-person-wrap" key={`wrap-${member.id}`}>
+        {personRow(member, group)}
+        {expandedDetails(`person:${member.id}`, member.displayName, groupTone(group.id))}
+      </div>) : null}
+    </div>;
+  }
+
+  const idleMemberCount = idleGroups.reduce((count, group) =>
+    count + props.members.filter(member => member.groupId === group.id).length, 0);
 
   return <section className="calendar-scope-view" data-calendar-matrix data-variant={props.variant} data-scope={props.scope}
     aria-label={t('calendar.matrix.aria', { year: props.year, month: props.month })}>
@@ -278,18 +316,24 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
           </div>)}
         </div>
         <div role="rowgroup">
-          {visibleGroups.map(group => {
-            const members = props.members.filter(member => member.groupId === group.id);
-            const expanded = props.variant === 'b' || props.scope === 'group' || expandedGroups.has(group.id);
-            return <div className="calendar-scope-group" key={group.id} id={`group-members-${group.id}`}>
-              {groupRow(group)}
-              {expandedDetails(`group:${group.id}`, group.name, groupTone(group.id))}
-              {expanded ? members.map(member => <div className="calendar-scope-person-wrap" key={`wrap-${member.id}`}>
-                {personRow(member, group)}
-                {expandedDetails(`person:${member.id}`, member.displayName, groupTone(group.id))}
-              </div>) : null}
-            </div>;
-          })}
+          {activeGroups.map(renderGroup)}
+          {quietTeam && idleGroups.length ? <div className="calendar-scope-row calendar-scope-row--idle" role="row"
+            data-row-kind="idle-groups" data-group-count={idleGroups.length} data-member-count={idleMemberCount}>
+            <div className="calendar-scope-rowheader" role="rowheader">
+              <button type="button" className="calendar-scope-idle-toggle" aria-expanded={showIdleGroups}
+                aria-controls="calendar-idle-groups" onClick={() => {
+                  setShowIdleGroups(current => !current);
+                  setExpandedCell(null);
+                }}>
+                {showIdleGroups ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+                <span>{t('calendar.matrix.idleGroups', { groups: idleGroups.length, members: idleMemberCount })}</span>
+              </button>
+            </div>
+            <div className="calendar-scope-idle-cell" role="gridcell" aria-hidden="true" />
+          </div> : null}
+          {quietTeam && showIdleGroups ? <div role="rowgroup" id="calendar-idle-groups">
+            {idleGroups.map(renderGroup)}
+          </div> : null}
         </div>
       </div>
     </div>

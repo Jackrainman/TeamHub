@@ -3,6 +3,7 @@ import type { MemberPublic, Task } from '@teamhub/hub-contracts';
 import {
   OVERLOAD_TASK_LIMIT,
   laneCapacityForHeight,
+  resolveCalendarScope,
   resolveCalendarView,
   summarizeGroupWeek,
   tasksInWeek,
@@ -32,6 +33,14 @@ describe('calendar scoped view model', () => {
     expect(resolveCalendarView('?calView=invalid', 'c')).toBe('c');
     expect(resolveCalendarView('', 'invalid')).toBe('a');
     expect(resolveCalendarView('', null)).toBe('a');
+  });
+
+  it('defaults team scheduling to the current group and ignores legacy personal scope', () => {
+    expect(resolveCalendarScope(null)).toBe('group');
+    expect(resolveCalendarScope('invalid')).toBe('group');
+    expect(resolveCalendarScope('personal')).toBe('group');
+    expect(resolveCalendarScope('group')).toBe('group');
+    expect(resolveCalendarScope('team')).toBe('team');
   });
 
   it('aggregates tasks by week overlap and optionally by owner', () => {

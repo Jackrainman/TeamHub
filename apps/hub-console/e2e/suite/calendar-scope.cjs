@@ -15,11 +15,22 @@ function scheduleResponse(page) {
   try {
     await withBrowser(async page => {
       await login(page, hub);
-      await page.getByRole('button', { name: '日历', exact: true }).click();
+      await page.getByRole('button', { name: '团队排期', exact: true }).click();
+      const groupMatrix = page.locator('.calendar-scope-view[data-variant="a"][data-scope="group"]');
+      await groupMatrix.waitFor();
+      assert.equal(await groupMatrix.locator('[data-row-kind="group"]').count(), 1);
+      assert.equal(await groupMatrix.locator('[data-row-kind="person"]').count(), 4);
+      assert.equal(await groupMatrix.locator('[data-row-kind="idle-groups"]').count(), 0);
+      assert.ok(!(await groupMatrix.innerText()).includes('本周 0 项'));
+      await page.getByRole('button', { name: '全队', exact: true }).click();
       const matrix = page.locator('.calendar-scope-view[data-variant="a"][data-scope="team"]');
       await matrix.waitFor();
       assert.equal(await matrix.locator('[data-row-kind="group"]').count(), 1);
       assert.equal(await matrix.locator('[data-row-kind="person"]').count(), 0);
+      const emptyCellText = await matrix.locator('[data-row-kind="group"] .calendar-scope-cell[data-task-count="0"]').evaluateAll(cells =>
+        cells.map(cell => cell.innerText.trim()));
+      assert.ok(emptyCellText.length > 0);
+      assert.ok(emptyCellText.every(text => text === ''), JSON.stringify(emptyCellText));
       const groupGeometry = await matrix.locator('[data-row-kind="group"]').first().evaluate(row => ({
         display: getComputedStyle(row).display,
         rowTop: row.getBoundingClientRect().top,
@@ -112,7 +123,17 @@ function scheduleResponse(page) {
       assert.equal(await page.locator('.calendar-month-view').getAttribute('data-lane-capacity'), '6');
       assert.ok(await page.locator('.calendar-project-bar__owner').count() > 0);
       await assertNoOverflow(page);
-      console.log('PASS calendar-scope: A collapse, B +N inline details, drawer, week create defaults, HTML5 drag, Alt+Arrow scheduling, C measured two weeks, URL/storage, no page overflow');
+
+      await page.getByRole('button', { name: 'B 全员矩阵', exact: true }).click();
+      await flat.waitFor();
+      await page.reload();
+      await page.locator('.console-shell').waitFor();
+      await page.getByRole('button', { name: '团队排期', exact: true }).click();
+      await flat.waitFor();
+      assert.equal(await flat.getAttribute('data-scope'), 'team');
+      assert.equal(await page.evaluate(() => localStorage.getItem('teamhub.calendar.scope')), 'team');
+      assert.equal(await page.evaluate(() => localStorage.getItem('teamhub.calendar.view')), 'b');
+      console.log('PASS calendar-scope: default group+A, team A empty-cell denoise/collapse, B +N inline details, drawer, week create defaults, HTML5 drag, Alt+Arrow scheduling, C measured two weeks, URL/storage refresh persistence, no page overflow');
     });
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

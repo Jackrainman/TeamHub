@@ -6,11 +6,11 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
   try {
     await withBrowser(async page => {
       await login(page, hub, 'admin');
-      for (const name of ['任务', '日历', '报销', '设置']) {
+      for (const name of ['任务', '我的日历', '团队排期', '报销', '设置']) {
         await page.getByRole('button', { name, exact: true }).click();
         await assertNoOverflow(page);
       }
-      assert.equal(await page.locator('.console-nav .nav-item').count(), 4);
+      assert.equal(await page.locator('.console-nav .nav-item').count(), 5);
       await page.getByLabel(/新组名/).fill('算法');
       await page.getByRole('button', { name: '新建组', exact: true }).click();
       await page.getByText('算法', { exact: true }).waitFor();
@@ -37,6 +37,6 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       assert.match(await roster.text(), /owner/);
       assert.match(await tasks.text(), /E2E验收任务/);
     });
-    console.log('PASS settings-rail: four pages, groups, roles, exports, 1000px');
+    console.log('PASS settings-rail: five pages, groups, roles, exports, 1000px');
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

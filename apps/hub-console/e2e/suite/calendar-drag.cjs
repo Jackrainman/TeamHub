@@ -63,8 +63,7 @@ function scheduleResponse(page) {
   try {
     await withBrowser(async page => {
       await login(page, hub);
-      await page.getByRole('button', { name: '日历', exact: true }).click();
-      await page.getByRole('button', { name: '个人', exact: true }).click();
+      await page.getByRole('button', { name: '我的日历', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
       const today = await page.locator('.calendar-page').getAttribute('data-today');
       assert.ok(today, '缺少 data-today');
@@ -123,8 +122,7 @@ function scheduleResponse(page) {
       // ---- 刷新后仍然生效（落库而非仅前端 state） ----
       await page.reload();
       await page.locator('.console-shell').waitFor();
-      await page.getByRole('button', { name: '日历', exact: true }).click();
-      await page.getByRole('button', { name: '个人', exact: true }).click();
+      await page.getByRole('button', { name: '我的日历', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
       const reloaded = page.locator(`.calendar-project-bar[data-task-id="${taskId}"]`).first();
       await reloaded.waitFor();

@@ -6,9 +6,13 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
   try {
     await withBrowser(async page => {
       await login(page, hub);
-      await page.getByRole('button', { name: '日历', exact: true }).click();
-      await page.getByRole('button', { name: '个人', exact: true }).click();
+      await page.getByRole('button', { name: '我的日历', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
+      for (const label of ['个人', '本组', '全队', 'A 组人矩阵', 'B 全员矩阵', 'C 双周网格']) {
+        assert.equal(await page.getByRole('button', { name: label, exact: true }).count(), 0, `个人页不应出现 ${label}`);
+      }
+      assert.equal(await page.locator('.calendar-scope-view').count(), 0);
+      assert.equal(await page.locator('.calendar-dual-view').count(), 0);
       let across = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E跨周任务' });
       if (await across.count() === 1) {
         await page.getByRole('button', { name: '下个月', exact: true }).click();
@@ -45,8 +49,10 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       await drawer.waitFor({ state: 'detached' });
       assert.equal(await drawer.count(), 0);
       assert.equal(await page.locator('.calendar-month-unstarted').getByRole('button', { name: 'E2E未安排任务' }).count(), 1);
-      await page.getByRole('button', { name: '个人', exact: true }).click();
       assert.equal(await page.getByText('E2E他人任务', { exact: true }).count(), 0);
+      await page.getByRole('button', { name: '团队排期', exact: true }).click();
+      await page.locator('.calendar-scope-view[data-variant="a"][data-scope="group"]').waitFor();
+      await page.getByText('E2E他人任务', { exact: true }).waitFor();
       await page.getByRole('button', { name: '全队', exact: true }).click();
       await page.getByRole('button', { name: 'B 全员矩阵', exact: true }).click();
       await page.getByText('E2E他人任务', { exact: true }).waitFor();
@@ -57,6 +63,6 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       await page.keyboard.press('Escape');
       await assertNoOverflow(page);
     });
-    console.log('PASS calendar: cross-week, inclusive end, fixed in-viewport task drawer, undated, scopes, create entry, 1000px');
+    console.log('PASS calendar: personal month-only controls, cross-week, inclusive end, fixed in-viewport task drawer, undated, team schedule default group+A, scopes, create entry, 1000px');
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
