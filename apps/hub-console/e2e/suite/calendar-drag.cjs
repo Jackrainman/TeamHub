@@ -64,6 +64,7 @@ function scheduleResponse(page) {
     await withBrowser(async page => {
       await login(page, hub);
       await page.getByRole('button', { name: '日历', exact: true }).click();
+      await page.getByRole('button', { name: '个人', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
       const today = await page.locator('.calendar-page').getAttribute('data-today');
       assert.ok(today, '缺少 data-today');
@@ -123,6 +124,7 @@ function scheduleResponse(page) {
       await page.reload();
       await page.locator('.console-shell').waitFor();
       await page.getByRole('button', { name: '日历', exact: true }).click();
+      await page.getByRole('button', { name: '个人', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
       const reloaded = page.locator(`.calendar-project-bar[data-task-id="${taskId}"]`).first();
       await reloaded.waitFor();
@@ -178,7 +180,7 @@ function scheduleResponse(page) {
         { start: newStart, end: startBefore.end });
       await waitForRange(page, taskId, { start: newStart, end: startBefore.end });
 
-      const escBar = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E他人任务' }).first();
+      const escBar = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E验收任务' }).first();
       const escBefore = await rangeOf(escBar);
       const escBox = await escBar.boundingBox();
       assert.ok(escBox);

@@ -27,4 +27,17 @@ describe('TaskBar scheduling affordance', () => {
     expect(disabled).toContain('data-schedulable="false"');
     expect(disabled).not.toContain('拖拽改期');
   });
+
+  it('adds owner and group channels only for the scoped two-week variant', () => {
+    const personal = render(true);
+    expect(personal).not.toContain('calendar-project-bar__owner');
+    const scoped = renderToStaticMarkup(<LanguageProvider>
+      <TaskBar task={task} bar={bar} schedulable dragging={false} ownerLabel="张甲" groupTone={2}
+        onOpen={() => undefined} onDragStart={() => undefined} />
+    </LanguageProvider>);
+    expect(scoped).toContain('calendar-project-bar--scoped');
+    expect(scoped).toContain('data-group-tone="2"');
+    expect(scoped).toContain('张甲');
+    expect(scoped).toContain('calendar-project-bar__status');
+  });
 });

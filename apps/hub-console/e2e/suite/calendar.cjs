@@ -7,6 +7,7 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
     await withBrowser(async page => {
       await login(page, hub);
       await page.getByRole('button', { name: '日历', exact: true }).click();
+      await page.getByRole('button', { name: '个人', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
       let across = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E跨周任务' });
       if (await across.count() === 1) {
@@ -47,6 +48,7 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       await page.getByRole('button', { name: '个人', exact: true }).click();
       assert.equal(await page.getByText('E2E他人任务', { exact: true }).count(), 0);
       await page.getByRole('button', { name: '全队', exact: true }).click();
+      await page.getByRole('button', { name: 'B 全员矩阵', exact: true }).click();
       await page.getByText('E2E他人任务', { exact: true }).waitFor();
       await page.getByRole('button', { name: '本组', exact: true }).click();
       await page.getByText('E2E他人任务', { exact: true }).waitFor();

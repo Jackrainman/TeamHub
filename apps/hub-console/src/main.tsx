@@ -28,6 +28,7 @@ import './styles/28-ui-primitives.css';
 import './styles/29-calendar.css';
 import './styles/30-drawer.css';
 import './styles/31-reimburse-create.css';
+import './styles/32-calendar-scope.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

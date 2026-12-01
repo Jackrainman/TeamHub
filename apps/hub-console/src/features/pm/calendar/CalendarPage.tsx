@@ -20,12 +20,27 @@ import { useCurrentWeek, useGroups, useTasks } from '../hooks';
 import { CalendarTaskDrawer } from './CalendarTaskDrawer';
 import { SideDrawer } from '../../../components/SideDrawer';
 import { TaskDetailDrawer } from '../TaskDetailDrawer';
+import { ResourceWeekMatrix } from './ResourceWeekMatrix';
+import { DualWeekView } from './DualWeekView';
+import { CalendarViewToggle } from './CalendarViewToggle';
+import { addDays } from './model';
+import {
+  CALENDAR_VIEW_STORAGE_KEY, resolveCalendarView, type CalendarView,
+} from './scope-model';
 
 function initialCalendarScope(): CalendarScope {
   if (typeof window === 'undefined') return 'team';
   const stored = window.localStorage.getItem('teamhub.calendar.scope');
   return stored === 'personal' || stored === 'group' || stored === 'team' ? stored : 'team';
 }
+
+function initialCalendarView(): CalendarView {
+  if (typeof window === 'undefined') return 'a';
+  let stored: string | null = null;
+  try { stored = window.localStorage.getItem(CALENDAR_VIEW_STORAGE_KEY); } catch { /* privacy mode: URL/default still work */ }
+  return resolveCalendarView(window.location.search, stored);
+}
+
 export function CalendarPage({ client, source, identity, todayOverride }: {
   client: HubApiClient; source: string; identity: PageIdentityCtx; todayOverride?: string;
 }): JSX.Element {
@@ -35,6 +50,7 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
   const localWeek = useCurrentWeek();
   const [anchor, setAnchor] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
   const [scope, setScope] = useState<CalendarScope>(initialCalendarScope);
+  const [view, setView] = useState<CalendarView>(initialCalendarView);
   const tasksQuery = useTasks(client, source);
   const groupsQuery = useGroups(client, source);
   const membersQuery = useMembers(client, 'calendar');
@@ -53,8 +69,19 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
     setScope(next);
     window.localStorage.setItem('teamhub.calendar.scope', next);
   }
+  function changeView(next: CalendarView): void {
+    setView(next);
+    try { window.localStorage.setItem(CALENDAR_VIEW_STORAGE_KEY, next); } catch { /* keep the in-memory choice */ }
+    const url = new URL(window.location.href);
+    url.searchParams.set('calView', next);
+    window.history.replaceState(window.history.state, '', url);
+  }
   function createOnDay(dateKey: string): void {
     setCreateDates({ start: dateKey, end: dateKey });
+    setCreateOpen(true);
+  }
+  function createOnWeek(weekStart: string): void {
+    setCreateDates({ start: weekStart, end: addDays(weekStart, 6) });
     setCreateOpen(true);
   }
   function createBlank(): void {
@@ -95,15 +122,23 @@ export function CalendarPage({ client, source, identity, todayOverride }: {
         <button type="button" className="btn btn--ghost btn--sm calendar-today-button" data-action="today" aria-label={t('calendar.month.today')} onClick={() => setAnchor({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })}>{t('calendar.today')}</button>
       </div>
       <div className="calendar-toolbar__actions">
+        {scope !== 'personal' ? <CalendarViewToggle value={view} onChange={changeView} /> : null}
         <CalendarScopeToggle value={scope} onChange={changeScope} />
         <Button variant="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} data-action="create-task" disabled={!identity.canWrite || !identity.session} title={lockHint ?? undefined} onClick={createBlank}>{t('calendar.task.create')}</Button>
       </div>
     </header>
     {gate.guard ? gate.guard : gate.data ? <>
       {scopeEmpty ? <div className="calendar-scope-empty" data-empty-scope={scope}>{t(scope === 'personal' ? 'calendar.empty.scope.personal' : 'calendar.empty.scope.group')}</div>
-        : <MonthView year={anchor.year} month={anchor.month} tasks={tasks} today={today} canCreate={identity.canWrite && !!identity.session}
-          canSchedule={identity.canWrite && !!identity.session}
-          onOpen={setSelected} onCreateDay={createOnDay} onSchedule={rescheduleTask} />}
+        : scope === 'personal' ? <MonthView year={anchor.year} month={anchor.month} tasks={tasks} today={today}
+          canCreate={identity.canWrite && !!identity.session} canSchedule={identity.canWrite && !!identity.session}
+          onOpen={setSelected} onCreateDay={createOnDay} onSchedule={rescheduleTask} />
+        : view === 'c' ? <DualWeekView year={anchor.year} month={anchor.month} tasks={tasks} groups={groups} members={members}
+          today={today} canCreate={identity.canWrite && !!identity.session} canSchedule={identity.canWrite && !!identity.session}
+          onOpen={setSelected} onCreateDay={createOnDay} onSchedule={rescheduleTask} />
+        : <ResourceWeekMatrix variant={view} scope={scope} year={anchor.year} month={anchor.month} tasks={tasks}
+          groups={groups} members={members} currentGroupId={identity.session?.groupId} today={today}
+          canCreate={identity.canWrite && !!identity.session} canSchedule={identity.canWrite && !!identity.session}
+          onOpen={setSelected} onCreateWeek={createOnWeek} onSchedule={rescheduleTask} />}
       {allTasks.length === 0 ? <div className="state-band">{t('calendar.empty.tasks')}</div> : null}
     </> : null}
     <SideDrawer placement="center" open={!!currentTask} onClose={() => setSelected(null)} title={currentTask?.title ?? t('week.details')}>
