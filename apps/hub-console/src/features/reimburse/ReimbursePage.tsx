@@ -36,6 +36,8 @@ import { ReimburseImportPreview } from './components/ReimburseImportPreview';
 import { Field, Select } from '../../shared/ui';
 import { ReimburseFinanceWorkspace } from './components/ReimburseFinanceWorkspace';
 import { readFinanceLayout, writeFinanceLayout, type FinanceLayout } from './finance-layout';
+import { ReimburseCreatePage } from './create/ReimburseCreatePage';
+import { readCreateOpen, writeCreateOpen } from './create/create-layout';
 
 function importFormInitial(job: ReimburseImportJob, pair: ReimburseImportPair, profile: ReimburseProfile) {
   const draft = pair.draft;
@@ -86,7 +88,7 @@ export function ReimbursePage({ client, source, identity }: {
   const closeImport = useCloseReimburseImport(client, cacheSource);
   const purgeImport = usePurgeReimburseImport(client, cacheSource);
   const [entryId, setEntryId] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(() => readCreateOpen());
   const [createPreset, setCreatePreset] = useState<ReimburseExpenseType | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [review, setReview] = useState<{ jobId: string; pairId: string } | null>(null);
@@ -124,12 +126,23 @@ export function ReimbursePage({ client, source, identity }: {
     && (expenseType === 'all' || entry.expenseType === expenseType));
   const selectedPayout = selectedEntry?.payoutId
     ? payoutsQuery.data?.payouts.find(payout => payout.id === selectedEntry.payoutId) : null;
-  const openCreate = (preset: ReimburseExpenseType | null = null) => { setCreatePreset(preset); setImportOpen(false); setCreateOpen(true); };
+  const openCreate = (preset: ReimburseExpenseType | null = null) => { setCreatePreset(preset); setImportOpen(false); setCreateOpen(true); writeCreateOpen(true); };
+  const closeCreate = () => { setCreateOpen(false); setCreatePreset(null); writeCreateOpen(false); void entriesQuery.refetch(); };
   const reviewJob = review ? jobs.find(job => job.id === review.jobId) : undefined;
   const reviewPair = reviewJob?.pairs.find(pair => pair.id === review?.pairId);
   const openReview = (jobId: string, pairId: string) => {
     setReview({ jobId, pairId }); setJoinBatch(false); setReviewBatchId('all');
   };
+
+  if (createOpen) return <ReimburseCreatePage
+    client={client}
+    source={cacheSource}
+    profile={profile}
+    canWrite={identity.canWrite}
+    writeLockedHint={identity.canWrite ? null : t('identity.writeHint')}
+    initialPreset={createPreset}
+    onClose={closeCreate}
+  />;
 
   return <div className="reimb-page">
     <div className="reimb-page__title-row">
@@ -159,15 +172,6 @@ export function ReimbursePage({ client, source, identity }: {
       onDeleteFile={(jobId, fileId) => deleteImportFile.mutate({ id: jobId, fileId })}
       onDismiss={(jobId, pairId) => dismissImportPair.mutate({ id: jobId, pairId })}
       onClose={jobId => closeImport.mutate(jobId)} onPurge={jobId => purgeImport.mutate(jobId)} />
-
-    <SideDrawer open={createOpen} onClose={() => setCreateOpen(false)} title={t('reimb.create.title')} placement="center">
-      <div className="reimb-import-presets"><span>{t('reimb.quickPreset')}</span>
-        {(['taxi', 'ticket', 'purchase'] as const).map(preset => <button key={preset} type="button" className="btn btn--secondary btn--sm" onClick={() => setCreatePreset(preset)}>{t(`reimb.expenseType.${preset}`)}</button>)}
-      </div>
-      <ReimburseEntryForm key={`manual-${createPreset ?? 'blank'}`} client={client} source={cacheSource} profile={profile} canWrite={identity.canWrite}
-        writeLockedHint={identity.canWrite ? null : t('identity.writeHint')} presetExpenseType={createPreset}
-        onDone={() => { setCreateOpen(false); void entriesQuery.refetch(); }} />
-    </SideDrawer>
 
     <SideDrawer open={!!reviewPair && !!reviewJob} onClose={() => setReview(null)} title={reviewPair?.status === 'pending' ? '手动建单' : '核对并建单'} placement="center">
       {reviewPair && reviewJob && <div className="reimb-import-review">
