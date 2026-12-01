@@ -29,6 +29,7 @@ interface MatrixProps {
 interface CellProps {
   rowKey: string;
   weekStart: string;
+  column: number;
   tasks: Task[];
   groupTone: number;
   canCreate: boolean;
@@ -91,6 +92,7 @@ function MatrixCell(props: CellProps): JSX.Element {
     }
   }
   return <div className="calendar-scope-cell" role="gridcell" data-cell-key={cellKey}
+    style={{ gridColumn: props.column + 2, gridRow: 1 }}
     data-week-start={weekStart} data-task-count={tasks.length} data-visible-count={visibleTasks.length}
     data-collapsed-count={hidden} data-drop-target={props.dropActive || undefined}
     data-expanded={expanded} tabIndex={tasks.length ? 0 : undefined}
@@ -169,10 +171,10 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
     });
     setExpandedCell(null);
   }
-  function cellProps(rowKey: string, weekStart: string, tasks: Task[], tone: number, summary?: GroupWeekSummary): CellProps {
+  function cellProps(rowKey: string, weekStart: string, column: number, tasks: Task[], tone: number, summary?: GroupWeekSummary): CellProps {
     const key = `${rowKey}:${weekStart}`;
     return {
-      rowKey, weekStart, tasks, groupTone: tone, summary,
+      rowKey, weekStart, column, tasks, groupTone: tone, summary,
       canCreate: props.canCreate, canSchedule: props.canSchedule,
       denoise: props.variant === 'a', visibleLimit: props.variant === 'a' ? 2 : 1,
       expanded: expandedCell === key, dropActive: dropWeek === weekStart,
@@ -259,9 +261,9 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
         </div>}
         <span className="calendar-scope-group-size">{t('calendar.matrix.memberCount', { count: props.members.filter(member => member.groupId === group.id).length })}</span>
       </div>
-      {weeks.map(week => {
+      {weeks.map((week, index) => {
         const summary = summarizeGroupWeek(props.tasks, props.members, group.id, week.weekStart);
-        return <MatrixCell key={week.weekStart} {...cellProps(`group:${group.id}`, week.weekStart,
+        return <MatrixCell key={week.weekStart} {...cellProps(`group:${group.id}`, week.weekStart, index,
           summaryRow ? tasksInWeek(groupTasks, week.weekStart) : [], tone, summary)} />;
       })}
       {summaryRow && span ? <span className="calendar-scope-rollup" aria-hidden="true"
@@ -282,7 +284,7 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
           ? <span className="calendar-scope-person-count">{t('calendar.matrix.personWeekTasks', { count: weekCount })}</span>
           : null}
       </div>
-      {weeks.map(week => <MatrixCell key={week.weekStart} {...cellProps(rowKey, week.weekStart,
+      {weeks.map((week, index) => <MatrixCell key={week.weekStart} {...cellProps(rowKey, week.weekStart, index,
         tasksInWeek(props.tasks, week.weekStart, member.id), tone)} />)}
     </div>;
   }

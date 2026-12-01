@@ -40,6 +40,26 @@ function scheduleResponse(page) {
       assert.equal(groupGeometry.display, 'grid');
       assert.equal(groupGeometry.rowTop, groupGeometry.headerTop);
       assert.equal(groupGeometry.rowTop, groupGeometry.cellTop);
+      const misaligned = await matrix.evaluate(node => {
+        const heads = [...node.querySelectorAll('[role="columnheader"]')].map(head => {
+          const rect = head.getBoundingClientRect();
+          return { text: head.textContent ?? '', left: rect.left, right: rect.right };
+        });
+        const issues = [];
+        for (const cell of node.querySelectorAll('[role="gridcell"][data-week-start]')) {
+          const rect = cell.getBoundingClientRect();
+          const center = (rect.left + rect.right) / 2;
+          const head = heads.find(item => center >= item.left && center <= item.right);
+          const md = head?.text.match(/(\d{2})\/(\d{2})/);
+          const start = cell.getAttribute('data-week-start') ?? '';
+          if (!md || !start) { issues.push({ cell: cell.getAttribute('data-cell-key'), head: head?.text ?? null }); continue; }
+          if (md[1] !== start.slice(5, 7) || md[2] !== start.slice(8, 10)) {
+            issues.push({ cell: cell.getAttribute('data-cell-key'), head: head.text, start });
+          }
+        }
+        return issues;
+      });
+      assert.deepEqual(misaligned, [], `cells rendered under the wrong week column: ${JSON.stringify(misaligned)}`);
       await matrix.locator('.calendar-scope-group-toggle').click();
       assert.ok(await matrix.locator('[data-row-kind="person"]').count() > 0);
       await matrix.locator('[data-row-kind="group"] .calendar-scope-more').first().click();
