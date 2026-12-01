@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ReceiptText } from 'lucide-react';
 import { kindForExpenseType, type ReimburseExpenseType, type ReimburseProfile } from '@teamhub/hub-contracts';
 import { SegToggle } from '../../../components/SegToggle';
@@ -10,6 +10,7 @@ import { buildCreateEntryRequest, emptyEntryDraft, entryDraftValidationIssue, en
 import type { PackageAttachment } from '../lib/package-import';
 import type { PackageSaveState } from '../lib/package-save';
 import { readCreateLayout, writeCreateLayout, type CreateLayout } from './create-layout';
+import { hasCreateEntryContent } from './create-state';
 import { LayoutA, LayoutB, LayoutC } from './CreateLayouts';
 
 const ISSUE_KEYS: Record<NonNullable<ReturnType<typeof entryDraftValidationIssue>>, TranslationKey> = {
@@ -28,7 +29,7 @@ const LAYOUTS: { value: CreateLayout; labelKey: 'reimb.create.fs.layoutA' | 'rei
 ];
 
 /**
- * 「新建一笔」全屏页（原型，三版式可切换）。
+ * 「新建一笔」全屏页，三种正式版式可切换并记住用户选择。
  *
  * 版式只决定分区/证据区/动作条怎么摆；字段集合、校验与装配仍是
  * emptyEntryDraft + buildCreateEntryRequest + useSaveReimbursePackage。
@@ -57,6 +58,8 @@ export function ReimburseCreatePage({
     return next;
   });
   const [attachments, setAttachments] = useState<PackageAttachment[]>([]);
+  const initialDraftRef = useRef<EntryDraft>(draft);
+  const savedRef = useRef(false);
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const stateRef = useRef<PackageSaveState>({ clientRequestId: crypto.randomUUID() });
@@ -68,6 +71,18 @@ export function ReimburseCreatePage({
   const issue = entryDraftValidationIssue(draft);
   const itemsTotal = entryItemsTotalFen(draft);
   const mismatch = valid && request.totalAmountFen !== null && itemsTotal !== null && itemsTotal !== request.totalAmountFen;
+  const hasUnsavedContent = !savedRef.current && hasCreateEntryContent(draft, initialDraftRef.current, attachments.length);
+
+  useEffect(() => {
+    if (!hasUnsavedContent) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      if (savedRef.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [hasUnsavedContent]);
 
   function changeLayout(next: CreateLayout) {
     setLayout(next);
@@ -103,6 +118,7 @@ export function ReimburseCreatePage({
         if (!entryId) throw new Error('REIMBURSE_ENTRY_ID_MISSING');
         await client.reimburseEntryAction(entryId, 'submit', { expectedRevision: stateRef.current.revision ?? 1 });
       }
+      savedRef.current = true;
       onClose();
     } catch (caught) {
       setError(humanizeFormError(caught, t, 'reimb.create.fs.error'));
@@ -151,7 +167,6 @@ export function ReimburseCreatePage({
         <ReceiptText size={17} strokeWidth={1.6} />
         <span>报销</span>
         <strong>{t('reimb.create.title')}</strong>
-        <em>{t('reimb.create.fs.prototype')}</em>
       </div>
       <div className="rc-topbar__layout">
         <span>{t('reimb.create.fs.layout')}</span>

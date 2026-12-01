@@ -1,5 +1,5 @@
 /*
- * 「新建一笔」全屏页（三种版式原型）。
+ * 「新建一笔」全屏页（三种正式版式）。
  *
  * 只消费 01-tokens 的变量，不新造色值；分区/操作条结构在本文件，
  * 字段控件仍复用 kb-field / pm-form__grid / seg / btn 等既有类。
@@ -44,15 +44,6 @@
   color: var(--text);
   font-size: var(--text-md);
   font-weight: var(--weight-bold);
-}
-
-.rc-topbar__title em {
-  font-style: normal;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  color: var(--faint);
-  font-size: var(--text-2xs);
 }
 
 .rc-topbar__layout {
@@ -295,6 +286,15 @@
 
 .rc-money__date .kb-field { margin: 0; }
 
+/* 20 位数电票号码保持原生输入与框内滚动，不撑破表单列。 */
+.rc-page .rc-invoice-no {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  font-variant-numeric: tabular-nums;
+}
+
 /* —— 证据区 —— */
 .rc-drop {
   display: flex;
@@ -471,9 +471,11 @@
 }
 
 .rc-fixed__rows dd {
+  min-width: 0;
   margin: 0;
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .rc-fixed__rows code {
@@ -505,10 +507,12 @@
 }
 
 .rc-summary__list dd {
+  min-width: 0;
   margin: 0;
   font-size: var(--text-sm);
   text-align: right;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 /* —— 底部固定操作条 —— */

@@ -96,6 +96,7 @@ export function InvoiceSection({ draft, patch, fixed = true }: DraftSlice & { fi
       <Field as="div" label={t('reimb.create.field.invoiceNo')} hint={t('reimb.create.field.invoiceNo.hint')}>
         <input
           aria-label={t('reimb.create.field.invoiceNo')}
+          className="rc-invoice-no"
           value={draft.invoiceNo}
           placeholder={t('reimb.create.field.invoiceNo.placeholder')}
           inputMode="numeric"
@@ -225,7 +226,7 @@ export function FixedParty({ draft }: { draft: EntryDraft }) {
 
 export type EvidenceVariant = 'drop' | 'rail' | 'fold';
 
-/** 票据证据区：三种形态共用同一 attaachments 状态与上传路径。 */
+/** 票据证据区：三种形态共用同一 attachments 状态与上传路径。 */
 export function EvidenceZone({ attachments, onAdd, onRemove, variant }: {
   attachments: PackageAttachment[];
   onAdd: (files: File[]) => void;

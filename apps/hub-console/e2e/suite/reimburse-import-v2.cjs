@@ -28,9 +28,13 @@ const payment = '支付成功\n交易金额：￥36.80\n交易单号：E2E-IMPOR
       assert.deepEqual(profileResponse.json().profile, { expectedPurchaserName: 'E2E 默认抬头', expectedPurchaserTaxNo: 'E2E-TAX-001' });
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: '新建一笔', exact: true }).click();
-      assert.equal(await page.getByLabel('购买方名称', { exact: true }).inputValue(), 'E2E 默认抬头');
-      assert.equal(await page.getByLabel('购买方统一社会信用代码', { exact: true }).inputValue(), 'E2E-TAX-001');
-      await page.keyboard.press('Escape');
+      const createPage = page.locator('[data-testid="reimburse-create"]');
+      await createPage.waitFor();
+      const fixedRows = createPage.locator('.rc-fixed__rows > div');
+      assert.equal(await fixedRows.nth(0).locator('dd').innerText(), 'E2E 默认抬头');
+      assert.equal(await fixedRows.nth(1).locator('dd').innerText(), 'E2E-TAX-001');
+      await createPage.getByRole('button', { name: '返回', exact: true }).click();
+      await createPage.waitFor({ state: 'detached' });
       await page.getByRole('button', { name: '批量导入', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: '批量导入', exact: true });
       await dialog.getByText('一次传多张，系统自动配对，你只确认', { exact: true }).waitFor();

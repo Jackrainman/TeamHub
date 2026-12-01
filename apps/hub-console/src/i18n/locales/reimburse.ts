@@ -394,7 +394,6 @@ export const zhReimburse = {
   'reimb.create.fs.evidenceN': '票据 {count} 个',
   'reimb.create.fs.error': '保存失败，请重试',
   'reimb.create.fs.quick': '快捷',
-  'reimb.create.fs.prototype': '全屏原型',
   'reimb.create.fs.saved': '已保存',
 
 
@@ -797,6 +796,5 @@ export const enReimburse: Record<keyof typeof zhReimburse, string> = {
   'reimb.create.fs.evidenceN': 'Receipts: {count}',
   'reimb.create.fs.error': 'Could not save. Please try again.',
   'reimb.create.fs.quick': 'Quick',
-  'reimb.create.fs.prototype': 'Full-screen prototype',
   'reimb.create.fs.saved': 'Saved',
 };
