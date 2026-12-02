@@ -2,7 +2,7 @@ import { useMemo, useState, type DragEvent, type KeyboardEvent, type MouseEvent 
 import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
 import type { Group, MemberPublic, Task } from '@teamhub/hub-contracts';
 import { useI18n } from '../../../i18n';
-import { buildMonthGrid, statusToneOf } from './calendar-month';
+import { buildMonthGrid, semesterWeekNumber, statusToneOf } from './calendar-month';
 import { addDays, dateKeyOf, mondayOf } from './model';
 import {
   groupWeekSpan, summarizeGroupWeek, tasksInWeek, weekScheduleRange,
@@ -311,11 +311,15 @@ export function ResourceWeekMatrix(props: MatrixProps): JSX.Element {
       <div className="calendar-scope-grid" role="grid" style={{ '--calendar-week-count': weeks.length } as React.CSSProperties}>
         <div className="calendar-scope-head" role="row">
           <div className="calendar-scope-corner" role="columnheader">{t('calendar.matrix.resourceColumn')}</div>
-          {weeks.map((week, index) => <div className="calendar-scope-weekhead" role="columnheader" key={week.weekStart}
-            data-current-week={props.today >= week.weekStart && props.today <= week.weekEnd || undefined}>
-            <span>{t('calendar.matrix.weekIndex', { index: index + 1 })}</span>
-            <time dateTime={week.weekStart}>{week.weekStart.slice(5).replace('-', '/')}–{week.weekEnd.slice(5).replace('-', '/')}</time>
-          </div>)}
+          {weeks.map(week => {
+            const semesterWeek = semesterWeekNumber(week.weekStart);
+            return <div className="calendar-scope-weekhead" role="columnheader" key={week.weekStart}
+              data-current-week={props.today >= week.weekStart && props.today <= week.weekEnd || undefined}
+              data-semester-week={semesterWeek}>
+              <span>{semesterWeek < 1 ? t('calendar.matrix.beforeTerm') : t('calendar.matrix.weekIndex', { index: semesterWeek })}</span>
+              <time dateTime={week.weekStart}>{week.weekStart.slice(5).replace('-', '/')}–{week.weekEnd.slice(5).replace('-', '/')}</time>
+            </div>;
+          })}
         </div>
         <div role="rowgroup">
           {activeGroups.map(renderGroup)}

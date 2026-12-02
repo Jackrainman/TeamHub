@@ -9,12 +9,20 @@ export interface MonthBar {
   clippedStart: boolean; clippedEnd: boolean; spanDays: number;
 }
 export interface WeekLayout { weekStart: string; weekEnd: string; bars: MonthBar[]; hidden: Task[] }
+/** 学期周序的锚点：开学第一周的周一。第 1 周 = 包含该日期的周一至周日。 */
+export const SEMESTER_WEEK_ONE = '2026-09-14';
+
+/** 返回某一周在学期里的周序；开学前返回 0 或负数。 */
+export function semesterWeekNumber(weekStart: string): number {
+  return Math.round((dayNumber(weekStart) - dayNumber(SEMESTER_WEEK_ONE)) / 7) + 1;
+}
+
 export function buildMonthGrid(year: number, month: number, today: string): MonthGrid {
   const first = `${year}-${String(month).padStart(2, '0')}-01`;
   const firstDay = mondayOf(first);
+  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const weeks: MonthWeek[] = [];
-  for (let weekIndex = 0; weekIndex < 6; weekIndex += 1) {
-    const weekStart = addDays(firstDay, weekIndex * 7);
+  for (let weekStart = firstDay; weekStart <= lastDay; weekStart = addDays(weekStart, 7)) {
     const days = Array.from({ length: 7 }, (_, dayIndex): MonthDay => {
       const key = addDays(weekStart, dayIndex);
       return { key, day: Number(key.slice(8, 10)),

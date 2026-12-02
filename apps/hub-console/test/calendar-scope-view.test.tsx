@@ -39,7 +39,7 @@ describe('resource week matrix semantics', () => {
     expect(html).not.toContain('data-row-kind="person"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('11/02–11/08');
-    expect(html).toContain('第 2 周');
+    expect(html).toContain('第 8 周');
     expect(html).toContain('2 项');
     expect(html).toContain('data-row-kind="idle-groups"');
     expect(html).toContain('空闲 1 组 · 1 人');

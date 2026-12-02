@@ -32,14 +32,17 @@ export function DualWeekView({ year, month, tasks, groups, members, today, canCr
     return { label, tone: Math.max(0, groups.findIndex(group => group.id === task.groupId)) % 5 };
   }
 
+  const pairCount = Math.max(1, Math.ceil(grid.weeks.length / 2));
   return <div className="calendar-dual-view" data-calendar-dual>
     <div className="calendar-dual-range" role="group" aria-label={t('calendar.matrix.pairAria')}>
-      {[0, 1, 2].map(index => {
+      {Array.from({ length: pairCount }, (_, index) => {
         const weeks = grid.weeks.slice(index * 2, index * 2 + 2);
+        const first = weeks[0];
+        const last = weeks[weeks.length - 1];
         return <button type="button" key={index} aria-pressed={pair === index}
           aria-label={t('calendar.matrix.pair', { index: index + 1 })}
           onClick={() => setPair(index)}>
-          {weeks[0].weekStart.slice(5).replace('-', '/')}–{weeks[1].weekEnd.slice(5).replace('-', '/')}
+          {first.weekStart.slice(5).replace('-', '/')}–{last.weekEnd.slice(5).replace('-', '/')}
         </button>;
       })}
     </div>
