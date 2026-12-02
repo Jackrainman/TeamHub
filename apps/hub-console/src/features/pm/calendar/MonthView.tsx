@@ -5,7 +5,6 @@ import { Plus } from 'lucide-react';
 import type { Task } from '@teamhub/hub-contracts';
 import { useI18n } from '../../../i18n';
 import { buildMonthGrid, layoutWeekBars, statusToneOf, type MonthBar, type MonthWeek } from './calendar-month';
-import { laneCapacityForHeight } from './scope-model';
 import {
   DRAG_THRESHOLD, dayKeyAtPoint, dragModeAt, rangeForDrag, rangeLabel, rangeOf, type DragMode,
 } from './drag-schedule';
@@ -44,18 +43,16 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function MonthView({ year, month, tasks, today, canCreate, canSchedule, onOpen, onCreateDay, onSchedule,
-  visibleWeeks, adaptiveLanes = false, ownerForTask }: {
+  visibleWeeks, ownerForTask }: {
   year: number; month: number; tasks: Task[]; today: string; canCreate: boolean; canSchedule: boolean;
   onOpen: (task: Task) => void; onCreateDay: (dateKey: string) => void;
   onSchedule: (task: Task, plannedStart: string, plannedEnd: string) => void;
   visibleWeeks?: MonthWeek[];
-  adaptiveLanes?: boolean;
   ownerForTask?: (task: Task) => { label: string; tone: number } | null;
 }): JSX.Element {
   const { t } = useI18n();
   const grid = useMemo(() => buildMonthGrid(year, month, today), [year, month, today]);
   const weeks = visibleWeeks ?? grid.weeks;
-  const [measuredLanes, setMeasuredLanes] = useState(6);
   const tasksById = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks]);
   const unscheduled = tasks.filter(task => !dateKeyOf(task.plannedStart));
   const [overflow, setOverflow] = useState<OverflowPanel | null>(null);
@@ -85,17 +82,6 @@ export function MonthView({ year, month, tasks, today, canCreate, canSchedule, o
 
   // 卸载时若仍在拖拽，摘掉全局监听，避免泄漏。
   useEffect(() => () => { cleanupRef.current?.(); }, []);
-
-  useEffect(() => {
-    if (!adaptiveLanes || !containerRef.current || typeof ResizeObserver === 'undefined') return;
-    const firstWeek = containerRef.current.querySelector<HTMLElement>('.calendar-month-week');
-    if (!firstWeek) return;
-    const measure = (): void => setMeasuredLanes(laneCapacityForHeight(firstWeek.getBoundingClientRect().height));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(firstWeek);
-    return () => observer.disconnect();
-  }, [adaptiveLanes, weeks]);
 
   function openTask(task: Task): void {
     if (Date.now() < suppressClickUntil.current) return;
@@ -195,12 +181,11 @@ export function MonthView({ year, month, tasks, today, canCreate, canSchedule, o
 
   const draggingTaskId = drag?.task.id ?? null;
 
-  return <section ref={containerRef} className="calendar-month-view" role="grid" aria-label={t('calendar.month.aria', { year, month })} data-today={today}
-    data-layout={adaptiveLanes ? 'dual' : undefined} data-lane-capacity={adaptiveLanes ? measuredLanes : undefined}>
+  return <section ref={containerRef} className="calendar-month-view" role="grid" aria-label={t('calendar.month.aria', { year, month })} data-today={today}>
     <div className="calendar-month-weekdays" role="row">{WEEKDAYS.map(weekday => <div className="calendar-month-weekday" role="columnheader" key={weekday}>{t(`calendar.weekday.${weekday}`)}</div>)}</div>
     <div className="calendar-month-weeks" role="rowgroup">
       {weeks.map(week => {
-        const layout = layoutWeekBars(tasks, week.weekStart, today, adaptiveLanes ? measuredLanes : 3);
+        const layout = layoutWeekBars(tasks, week.weekStart, today, 3);
         return <div className="calendar-month-week" role="row" data-week-start={week.weekStart} key={week.weekStart}>
           <div className="calendar-month-days">
             {week.days.map(day => <div className="calendar-month-day" role="gridcell" data-outside={!day.inMonth}

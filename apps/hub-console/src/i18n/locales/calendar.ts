@@ -35,7 +35,6 @@ export const zhCalendar = {
   'calendar.view.aria': '日历布局',
   'calendar.view.a': 'A 组人矩阵',
   'calendar.view.b': 'B 全员矩阵',
-  'calendar.view.c': 'C 双周网格',
   'calendar.matrix.aria': '{year}年{month}月人员周排期',
   'calendar.matrix.resourceColumn': '成员 / 周',
   'calendar.matrix.weekIndex': '第 {index} 周',
@@ -52,8 +51,6 @@ export const zhCalendar = {
   'calendar.matrix.emptyCellAria': '{start} 所在周，无任务',
   'calendar.matrix.dragHint': '拖到其他周改期；Alt+左右方向键逐周移动',
   'calendar.matrix.collapse': '收起任务列表',
-  'calendar.matrix.pair': '第 {index} 对周',
-  'calendar.matrix.pairAria': '双周范围',
 };
 export const enCalendar: Record<keyof typeof zhCalendar, string> = {
   'calendar.scope.aria': 'Task scope',
@@ -92,7 +89,6 @@ export const enCalendar: Record<keyof typeof zhCalendar, string> = {
   'calendar.view.aria': 'Calendar layout',
   'calendar.view.a': 'A Group matrix',
   'calendar.view.b': 'B Everyone',
-  'calendar.view.c': 'C Two weeks',
   'calendar.matrix.aria': 'People by week for {month} {year}',
   'calendar.matrix.resourceColumn': 'Member / week',
   'calendar.matrix.weekIndex': 'Week {index}',
@@ -109,6 +105,4 @@ export const enCalendar: Record<keyof typeof zhCalendar, string> = {
   'calendar.matrix.emptyCellAria': 'Week of {start}, no tasks',
   'calendar.matrix.dragHint': 'Drag to another week; Alt+Left/Right moves one week',
   'calendar.matrix.collapse': 'Collapse task list',
-  'calendar.matrix.pair': 'Week pair {index}',
-  'calendar.matrix.pairAria': 'Two-week range',
 };

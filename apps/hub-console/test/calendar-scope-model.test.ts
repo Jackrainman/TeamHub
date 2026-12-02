@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { MemberPublic, Task } from '@teamhub/hub-contracts';
 import {
   OVERLOAD_TASK_LIMIT,
-  laneCapacityForHeight,
   resolveCalendarScope,
   resolveCalendarView,
   summarizeGroupWeek,
   tasksInWeek,
   weekScheduleRange,
   groupWeekSpan,
-  defaultDualWeekPair,
 } from '../src/features/pm/calendar/scope-model';
 
 function task(id: string, start: string | null, patch: Partial<Task> = {}): Task {
@@ -30,7 +28,8 @@ const members: MemberPublic[] = [
 describe('calendar scoped view model', () => {
   it('prefers a valid URL view, then storage, and falls back safely', () => {
     expect(resolveCalendarView('?calView=b', 'c')).toBe('b');
-    expect(resolveCalendarView('?calView=invalid', 'c')).toBe('c');
+    expect(resolveCalendarView('?calView=c', 'b')).toBe('b');
+    expect(resolveCalendarView('?calView=invalid', 'c')).toBe('a');
     expect(resolveCalendarView('', 'invalid')).toBe('a');
     expect(resolveCalendarView('', null)).toBe('a');
   });
@@ -80,16 +79,4 @@ describe('calendar scoped view model', () => {
     expect(groupWeekSpan([], weeks)).toBeNull();
   });
 
-  it('does not let today in a trailing outside week move a visited month to its last pair', () => {
-    expect(defaultDualWeekPair(2026, 11, '2026-12-02')).toBe(0);
-    expect(defaultDualWeekPair(2026, 12, '2026-12-17')).toBe(1);
-    expect(defaultDualWeekPair(2026, 10, '2026-12-02')).toBe(0);
-  });
-
-  it('computes dual-week lane capacity from measured height', () => {
-    expect(laneCapacityForHeight(200)).toBe(6);
-    expect(laneCapacityForHeight(174)).toBe(5);
-    expect(laneCapacityForHeight(96)).toBe(2);
-    expect(laneCapacityForHeight(20)).toBe(1);
-  });
 });

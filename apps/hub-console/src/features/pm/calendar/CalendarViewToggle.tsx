@@ -10,6 +10,5 @@ export function CalendarViewToggle({ value, onChange }: {
   return <SegToggle value={value} options={[
     { value: 'a', label: t('calendar.view.a') },
     { value: 'b', label: t('calendar.view.b') },
-    { value: 'c', label: t('calendar.view.c') },
   ]} onChange={onChange} ariaLabel={t('calendar.view.aria')} />;
 }

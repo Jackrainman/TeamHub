@@ -21,7 +21,6 @@ import { CalendarTaskDrawer } from './CalendarTaskDrawer';
 import { SideDrawer } from '../../../components/SideDrawer';
 import { TaskDetailDrawer } from '../TaskDetailDrawer';
 import { ResourceWeekMatrix } from './ResourceWeekMatrix';
-import { DualWeekView } from './DualWeekView';
 import { CalendarViewToggle } from './CalendarViewToggle';
 import {
   CALENDAR_SCOPE_STORAGE_KEY, CALENDAR_VIEW_STORAGE_KEY,
@@ -135,9 +134,6 @@ function CalendarWorkspace({ client, source, identity, todayOverride, team }: Ca
       {scopeEmpty ? <div className="calendar-scope-empty" data-empty-scope={team ? scope : 'personal'}>{t(team ? 'calendar.empty.scope.group' : 'calendar.empty.scope.personal')}</div>
         : !team ? <MonthView year={anchor.year} month={anchor.month} tasks={tasks} today={today}
           canCreate={identity.canWrite && !!identity.session} canSchedule={identity.canWrite && !!identity.session}
-          onOpen={setSelected} onCreateDay={createOnDay} onSchedule={rescheduleTask} />
-        : view === 'c' ? <DualWeekView year={anchor.year} month={anchor.month} tasks={tasks} groups={groups} members={members}
-          today={today} canCreate={identity.canWrite && !!identity.session} canSchedule={identity.canWrite && !!identity.session}
           onOpen={setSelected} onCreateDay={createOnDay} onSchedule={rescheduleTask} />
         : <ResourceWeekMatrix variant={view} scope={scope} year={anchor.year} month={anchor.month} tasks={tasks}
           groups={groups} members={members} currentGroupId={identity.session?.groupId} today={today}

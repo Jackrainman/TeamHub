@@ -1,7 +1,7 @@
 import type { MemberPublic, Task } from '@teamhub/hub-contracts';
-import { addDays, dateKeyOf, dayNumber, mondayOf, type TeamCalendarScope } from './model';
+import { addDays, dateKeyOf, type TeamCalendarScope } from './model';
 
-export type CalendarView = 'a' | 'b' | 'c';
+export type CalendarView = 'a' | 'b';
 export const CALENDAR_SCOPE_STORAGE_KEY = 'teamhub.calendar.scope';
 export const CALENDAR_VIEW_STORAGE_KEY = 'teamhub.calendar.view';
 export const OVERLOAD_TASK_LIMIT = 3;
@@ -11,7 +11,7 @@ export function resolveCalendarScope(stored: string | null): TeamCalendarScope {
 }
 
 export function normalizeCalendarView(value: string | null | undefined): CalendarView | null {
-  return value === 'a' || value === 'b' || value === 'c' ? value : null;
+  return value === 'a' || value === 'b' ? value : null;
 }
 
 export function resolveCalendarView(search: string, stored: string | null): CalendarView {
@@ -68,16 +68,4 @@ export function groupWeekSpan(
 ): { startIndex: number; endIndex: number } | null {
   const indexes = weeks.flatMap((weekStart, index) => tasksInWeek(tasks, weekStart).length ? [index] : []);
   return indexes.length ? { startIndex: indexes[0], endIndex: indexes[indexes.length - 1] } : null;
-}
-
-export function defaultDualWeekPair(year: number, month: number, today: string): number {
-  if (Number(today.slice(0, 4)) !== year || Number(today.slice(5, 7)) !== month) return 0;
-  const firstWeek = mondayOf(`${year}-${String(month).padStart(2, '0')}-01`);
-  const weekIndex = Math.round((dayNumber(mondayOf(today)) - dayNumber(firstWeek)) / 7);
-  return Math.max(0, Math.min(2, Math.floor(weekIndex / 2)));
-}
-
-/** Toast-style overflow: date header + overflow row are reserved before fitting 26px lanes. */
-export function laneCapacityForHeight(height: number): number {
-  return Math.max(1, Math.min(6, Math.floor((height - 24 - 20) / 26)));
 }

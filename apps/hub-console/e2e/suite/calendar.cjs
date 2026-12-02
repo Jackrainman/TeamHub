@@ -8,11 +8,10 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       await login(page, hub);
       await page.getByRole('button', { name: '我的日历', exact: true }).click();
       await page.locator('.calendar-month-view').waitFor();
-      for (const label of ['个人', '本组', '全队', 'A 组人矩阵', 'B 全员矩阵', 'C 双周网格']) {
+      for (const label of ['个人', '本组', '全队', 'A 组人矩阵', 'B 全员矩阵']) {
         assert.equal(await page.getByRole('button', { name: label, exact: true }).count(), 0, `个人页不应出现 ${label}`);
       }
       assert.equal(await page.locator('.calendar-scope-view').count(), 0);
-      assert.equal(await page.locator('.calendar-dual-view').count(), 0);
       let across = page.locator('.calendar-project-bar[data-task-id]').filter({ hasText: 'E2E跨周任务' });
       if (await across.count() === 1) {
         await page.getByRole('button', { name: '下个月', exact: true }).click();

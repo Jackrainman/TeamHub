@@ -137,11 +137,7 @@ function scheduleResponse(page) {
       assert.equal(keyed.request().postDataJSON().plannedStart, expectedWeek);
       assert.equal(keyed.request().postDataJSON().plannedEnd, addDays(expectedWeek, 6));
 
-      await page.getByRole('button', { name: 'C 双周网格', exact: true }).click();
-      await page.locator('.calendar-month-view[data-layout="dual"]').waitFor();
-      assert.equal(await page.locator('.calendar-month-week').count(), 2);
-      assert.equal(await page.locator('.calendar-month-view').getAttribute('data-lane-capacity'), '6');
-      assert.ok(await page.locator('.calendar-project-bar__owner').count() > 0);
+      assert.equal(await page.getByRole('button', { name: 'C 双周网格', exact: true }).count(), 0);
       await assertNoOverflow(page);
 
       await page.getByRole('button', { name: 'B 全员矩阵', exact: true }).click();
@@ -153,7 +149,7 @@ function scheduleResponse(page) {
       assert.equal(await flat.getAttribute('data-scope'), 'team');
       assert.equal(await page.evaluate(() => localStorage.getItem('teamhub.calendar.scope')), 'team');
       assert.equal(await page.evaluate(() => localStorage.getItem('teamhub.calendar.view')), 'b');
-      console.log('PASS calendar-scope: default group+A, team A empty-cell denoise/collapse, B +N inline details, drawer, week create defaults, HTML5 drag, Alt+Arrow scheduling, C measured two weeks, URL/storage refresh persistence, no page overflow');
+      console.log('PASS calendar-scope: default group+A, team A empty-cell denoise/collapse, B +N inline details, drawer, week create defaults, HTML5 drag, Alt+Arrow scheduling, view C removed, URL/storage refresh persistence, no page overflow');
     });
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

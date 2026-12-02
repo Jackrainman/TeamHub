@@ -417,42 +417,6 @@
 .calendar-scope-view[data-variant="b"] .calendar-scope-summary > span:last-child { display: none; }
 .calendar-scope-view[data-variant="b"] .calendar-scope-row--group .calendar-scope-cell__content { display: none; }
 
-/* C: existing day grid, two taller measured weeks. */
-.calendar-month-view[data-layout="dual"] .calendar-month-week { height: 200px; }
-.calendar-month-view[data-layout="dual"] .calendar-month-lanes {
-  grid-template-rows: repeat(6, var(--cal-lane-h)) var(--cal-overflow-h);
-}
-.calendar-month-view[data-layout="dual"] .calendar-month-overflow { grid-row: 7; }
-.calendar-dual-view {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-.calendar-dual-view .calendar-month-view { width: 100%; }
-.calendar-dual-range {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.calendar-dual-range > button {
-  min-height: 28px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.calendar-dual-range > button[aria-pressed="true"] {
-  border-color: var(--blue);
-  background: var(--blue-soft);
-  color: var(--text);
-}
 .calendar-project-bar--scoped { border-left-color: var(--group-tone); }
 .calendar-project-bar--scoped[data-group-tone="0"] { --group-tone: var(--cal-1); }
 .calendar-project-bar--scoped[data-group-tone="1"] { --group-tone: var(--cal-2); }
