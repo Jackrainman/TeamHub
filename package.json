@@ -2,7 +2,7 @@
   "name": "teamhub",
   "private": true,
   "license": "MIT",
-  "version": "1.2.14",
+  "version": "1.3.0",
   "workspaces": [
     "apps/hub-contracts",
     "apps/hub-server",
@@ -23,7 +23,8 @@
     "test:e2e": "npm run build && npm run test:e2e -w apps/hub-console",
     "test:tools": "node --test scripts/test/*.test.mjs",
     "browser:install": "npm exec -w apps/hub-console -- playwright install chromium",
-    "backup": "node scripts/backup-teamhub-data.mjs"
+    "backup": "node scripts/backup-teamhub-data.mjs",
+    "sync:feishu": "npm run sync:feishu -w apps/hub-server"
   },
   "engines": {
     "node": ">=22"

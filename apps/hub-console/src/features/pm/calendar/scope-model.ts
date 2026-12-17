@@ -59,10 +59,6 @@ export function summarizeGroupWeek(
   };
 }
 
-export function weekScheduleRange(weekStart: string): { plannedStart: string; plannedEnd: string } {
-  return { plannedStart: weekStart, plannedEnd: addDays(weekStart, 6) };
-}
-
 export function groupWeekSpan(
   tasks: readonly Task[], weeks: readonly string[],
 ): { startIndex: number; endIndex: number } | null {

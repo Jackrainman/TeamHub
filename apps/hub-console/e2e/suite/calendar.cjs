@@ -57,11 +57,10 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       await page.getByText('E2E他人任务', { exact: true }).waitFor();
       await page.getByRole('button', { name: '本组', exact: true }).click();
       await page.getByText('E2E他人任务', { exact: true }).waitFor();
-      await page.getByRole('button', { name: '新建任务', exact: true }).click();
-      await page.getByLabel('任务标题', { exact: true }).waitFor();
-      await page.keyboard.press('Escape');
+      assert.equal(await page.getByRole('button', { name: '新建任务', exact: true }).count(), 0);
+      await page.locator('#console-main').getByText(/数据来源：飞书 · 同步于/).waitFor();
       await assertNoOverflow(page);
     });
-    console.log('PASS calendar: personal month-only controls, cross-week, inclusive end, fixed in-viewport task drawer, undated, team schedule default group+A, scopes, create entry, 1000px');
+    console.log('PASS calendar: read-only month, cross-week, drawer, scopes, source metadata, no create entry');
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

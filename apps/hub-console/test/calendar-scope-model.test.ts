@@ -6,7 +6,6 @@ import {
   resolveCalendarView,
   summarizeGroupWeek,
   tasksInWeek,
-  weekScheduleRange,
   groupWeekSpan,
 } from '../src/features/pm/calendar/scope-model';
 
@@ -63,12 +62,6 @@ describe('calendar scoped view model', () => {
       peopleCount: 2,
       overloadedCount: 1,
       overloadedMemberIds: ['member-1'],
-    });
-  });
-
-  it('maps a matrix drop to a complete Monday-Sunday week', () => {
-    expect(weekScheduleRange('2026-11-02')).toEqual({
-      plannedStart: '2026-11-02', plannedEnd: '2026-11-08',
     });
   });
 

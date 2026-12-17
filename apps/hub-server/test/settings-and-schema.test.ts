@@ -25,8 +25,26 @@ describe('v1 schema and settings', () => {
     expect(current.db.rowCount('groups')).toBe(0);
     expect(current.db.rowCount('members')).toBe(0);
     expect(current.db.rowCount('tasks')).toBe(0);
+    expect(current.db.readUserVersion()).toBe(2);
+    expect(current.db.tableExists('feishu_task_mirror')).toBe(true);
+    expect(current.db.tableExists('feishu_task_sync_state')).toBe(true);
     expect(current.db.getMeta('schema_kind')).toBe('unified');
     current.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('upgrades a v1 archive in place without deleting legacy tasks', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v2-migration-'));
+    const file = path.join(root, 'v1.sqlite');
+    const old = new DatabaseSync(file);
+    old.exec('PRAGMA user_version = 1; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE tasks (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+    old.prepare('INSERT INTO tasks (id, data) VALUES (?, ?)').run('task-v1-archive', JSON.stringify({ title: '存档任务' }));
+    old.close();
+    const migrated = openV1Database(file);
+    expect(migrated.db.readUserVersion()).toBe(2);
+    expect(migrated.db.getRow('tasks', 'task-v1-archive')).toEqual({ title: '存档任务' });
+    expect(migrated.db.tableExists('feishu_task_mirror')).toBe(true);
+    migrated.close();
     fs.rmSync(root, { recursive: true, force: true });
   });
 

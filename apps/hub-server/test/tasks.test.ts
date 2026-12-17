@@ -1,82 +1,65 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildHubServer } from '../src/server.js';
-import { FixedClock } from '../src/clock.js';
 import { createTestHub, login, memberId, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { feishuTaskRecord, seedFeishuMirror } from './support/feishu-mirror.js';
+import { SqliteTaskMirrorRepository } from '../src/modules/integrations/public.js';
 
 let hub: TestHub | undefined;
-afterEach(async () => { if (hub) await hub.close(); hub = undefined; });
-describe('v1 task lifecycle', () => {
-  it('logs in with PIN and persists create → complete → accept → reopen', async () => {
+afterEach(async () => {
+  if (hub) await hub.close();
+  hub = undefined;
+  delete process.env.FEISHU_APP_SECRET;
+});
+
+describe('read-only Feishu tasks API', () => {
+  it('serves mirror tasks, filters and source metadata without exposing credentials', async () => {
     hub = createTestHub();
+    process.env.FEISHU_APP_SECRET = 'response-must-not-contain-this';
+    await seedFeishuMirror(hub, [
+      feishuTaskRecord('rec-1', 'task-v1-1', { 标题: '本人镜像任务' }),
+      feishuTaskRecord('rec-2', 'task-v1-2', { 标题: '他人镜像任务', 负责人: 'reviewer' }),
+    ]);
     const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
-    const groupId = hub.system.listGroups()[0].id;
-    const created = await hub.app.inject({ method: 'POST', url: '/api/tasks', headers: { cookie }, payload: {
-      groupId, title: 'v1 交付任务', rawSummary: '验证交付与验收', ownerId: memberId(hub, 'owner'),
-      collaboratorIds: [], intrinsicComplexity: 'normal', plannedStart: '2026-11-16', plannedEnd: '2026-11-22',
-    } });
-    expect(created.statusCode).toBe(201);
-    const task = created.json().task;
-    expect(task.id).toMatch(/^task-v1-/);
-    expect(task.projectId).toBeUndefined();
-    expect(task.plannedEnd).toBe('2026-11-22');
-    const completed = await hub.app.inject({ method: 'POST', url: `/api/tasks/${task.id}/complete`, headers: { cookie }, payload: {} });
-    expect(completed.statusCode).toBe(200);
-    expect(completed.json().task.completedBy.displayName).toBe('owner');
-    const missing = await hub.app.inject({ method: 'POST', url: `/api/tasks/${task.id}/review`, headers: { cookie }, payload: { outcome: 'accept' } });
-    expect(missing.statusCode).toBe(400);
-    expect(missing.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
-    const reviewed = await hub.app.inject({ method: 'POST', url: `/api/tasks/${task.id}/review`, headers: { cookie }, payload: {
-      outcome: 'accept', note: '交付与测试均已核对',
-    } });
-    expect(reviewed.statusCode).toBe(200);
-    expect(reviewed.json().task.reviewedBy.displayName).toBe('owner');
-    expect(reviewed.json().task.reviewNote).toBe('交付与测试均已核对');
-    await hub.app.close();
-    hub.app = buildHubServer({ database: hub.database, clock: new FixedClock(new Date('2026-11-17T04:00:00.000Z')) });
-    const refreshed = await hub.app.inject({ method: 'GET', url: '/api/tasks?scope=mine', headers: { cookie } });
-    expect(refreshed.statusCode).toBe(200);
-    expect(refreshed.json().tasks[0]).toMatchObject({ id: task.id, status: 'done', plannedStart: '2026-11-16', plannedEnd: '2026-11-22' });
-    expect(refreshed.json().tasks[0].reviewNote).toBe('交付与测试均已核对');
-    const publicMembers = await hub.app.inject({ method: 'GET', url: '/api/members', headers: { cookie } });
-    expect(JSON.stringify(publicMembers.body)).not.toContain('pinHash');
-    expect(JSON.stringify(publicMembers.body)).not.toContain(TEST_PASSWORDS.owner);
+    const response = await hub.app.inject({ method: 'GET', url: '/api/tasks?scope=mine', headers: { cookie } });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().tasks).toHaveLength(1);
+    expect(response.json().tasks[0]).toMatchObject({
+      id: 'task-v1-1', title: '本人镜像任务', ownerId: memberId(hub, 'owner'),
+      feishu: { recordId: 'rec-1', observedTiming: true },
+    });
+    expect(response.json().source).toMatchObject({
+      kind: 'feishu-bitable', label: '飞书', status: 'success', recordCount: 2,
+      lastSuccessAt: '2026-11-17T04:00:00.000Z',
+    });
+    expect(response.body).not.toContain('response-must-not-contain-this');
+    expect(response.body).not.toContain('rawPayload');
+    expect(hub.database.db.rowCount('tasks')).toBe(0);
   });
 
-  it('supports weekly creator review, rejection and reclaim rules', async () => {
+  it('rejects every legacy task write with 403 and leaves both stores unchanged', async () => {
     hub = createTestHub();
-    const reviewer = await login(hub.app, 'reviewer', TEST_PASSWORDS.reviewer);
-    const groupId = hub.system.listGroups()[0].id;
-    const reviewerId = memberId(hub, 'reviewer');
-    const created = await hub.app.inject({ method: 'POST', url: '/api/weeks/2026-W47/tasks', headers: { cookie: reviewer }, payload: {
-      groupId, title: '周任务', rawSummary: '创建人验收', intrinsicComplexity: 'normal',
-    } });
-    expect(created.statusCode).toBe(201);
-    const id = created.json().task.id;
-    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, headers: { cookie: reviewer }, payload: {} })).statusCode).toBe(200);
-    const rejected = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/review`, headers: { cookie: reviewer }, payload: { outcome: 'reject', note: '补测试' } });
-    expect(rejected.statusCode).toBe(200);
-    expect(rejected.json().task.status).toBe('inProgress');
-    expect(rejected.json().task.reviewedBy).toBeUndefined();
-    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, headers: { cookie: reviewer }, payload: {} })).statusCode).toBe(200);
-    const accepted = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/review`, headers: { cookie: reviewer }, payload: { outcome: 'accept', note: '复核通过' } });
-    expect(accepted.statusCode).toBe(200);
-    expect(accepted.json().task.reviewedBy.id).toBe(reviewerId);
-    const terminal = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/status`, headers: { cookie: reviewer }, payload: { status: 'inProgress' } });
-    expect(terminal.statusCode).toBe(409);
-  });
-
-  it('claims an ownerless task and enforces explicit write authentication', async () => {
-    hub = createTestHub();
-    const owner = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
-    const groupId = hub.system.listGroups()[0].id;
-    const created = await hub.app.inject({ method: 'POST', url: '/api/tasks', headers: { cookie: owner }, payload: {
-      groupId, title: '待认领', rawSummary: '认领路径', ownerId: null, collaboratorIds: [], intrinsicComplexity: 'normal',
-    } });
-    const id = created.json().task.id;
-    const claimed = await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/claim`, headers: { cookie: owner }, payload: {} });
-    expect(claimed.statusCode).toBe(200);
-    expect(claimed.json().task.ownerId).toBe(memberId(hub, 'owner'));
-    expect(claimed.json().task.status).toBe('inProgress');
-    expect((await hub.app.inject({ method: 'POST', url: `/api/tasks/${id}/complete`, payload: {} })).statusCode).toBe(401);
+    await seedFeishuMirror(hub, [feishuTaskRecord('rec-1', 'task-v1-1')]);
+    const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+    const writes = [
+      '/api/tasks',
+      '/api/weeks/2026-W47/tasks',
+      '/api/tasks/task-v1-1/edit',
+      '/api/tasks/task-v1-1/schedule',
+      '/api/tasks/task-v1-1/weeks',
+      '/api/tasks/task-v1-1/claim',
+      '/api/tasks/task-v1-1/status',
+      '/api/tasks/task-v1-1/complete',
+      '/api/tasks/task-v1-1/review',
+    ];
+    const mirror = new SqliteTaskMirrorRepository(hub.database.db);
+    const before = JSON.stringify(mirror.listRows());
+    for (const url of writes) {
+      for (const headers of [{ cookie }, {}]) {
+        const response = await hub.app.inject({ method: 'POST', url, headers, payload: {} });
+        expect(response.statusCode, `${url} ${response.body}`).toBe(403);
+        expect(response.json()).toMatchObject({ code: 'TASK_SOURCE_READONLY' });
+      }
+    }
+    expect(JSON.stringify(mirror.listRows())).toBe(before);
+    expect(hub.database.db.rowCount('tasks')).toBe(0);
   });
 });

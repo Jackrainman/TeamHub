@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ActorRefSchema, isoDateTimeSchema } from '../../common.js';
 import { isValidWeekKey } from './week.js';
+import { FeishuTaskMetaSchema, TaskSourceInfoSchema } from './source.js';
 
 export const GroupSchema = z.object({
   id: z.string().min(1),
@@ -97,11 +98,14 @@ function validatePlannedRange(task: { plannedStart?: string | null; plannedEnd?:
 }
 export const TaskSchema = TaskObjectSchema.superRefine(validatePlannedRange);
 
-export const TaskWithMetaSchema = TaskSchema;
+export const TaskWithMetaSchema = TaskObjectSchema.extend({
+  feishu: FeishuTaskMetaSchema.optional(),
+}).superRefine(validatePlannedRange);
 export const TasksResponseSchema = z.object({
   currentWeek: z.string().refine(isValidWeekKey).optional(),
   today: DateKeySchema.optional(),
   tasks: z.array(TaskWithMetaSchema),
+  source: z.lazy(() => TaskSourceInfoSchema),
 });
 export const TasksQuerySchema = z.object({
   q: z.string().trim().min(1).optional(),
@@ -124,9 +128,10 @@ export type TasksQuery = z.infer<typeof TasksQuerySchema>;
 export type TaskAcceptanceState = 'notDone' | 'awaitingReview' | 'accepted';
 // 历史关账只认截止前已完成的旧任务；部署时可再评估是否前移，不能随意后移。
 export const ACCEPTANCE_CUTOFF = '2026-11-30T00:00:00.000Z';
-export function deriveTaskAcceptance(task: Pick<Task, 'status' | 'reviewedBy' | 'completedAt' | 'updatedAt' | 'transitions'>): TaskAcceptanceState {
+export function deriveTaskAcceptance(task: Pick<TaskWithMeta, 'status' | 'reviewedBy' | 'completedAt' | 'updatedAt' | 'transitions' | 'feishu'>): TaskAcceptanceState {
   if (task.status !== 'done') return 'notDone';
-  if (task.reviewedBy) return 'accepted';
+  if (task.reviewedBy || (task.feishu?.reviewerIds?.length ?? 0) > 0) return 'accepted';
+  if (task.feishu?.observedTiming) return 'awaitingReview';
   const completedAt = resolveCompletedAt(task);
   if (completedAt && completedAt < ACCEPTANCE_CUTOFF) return 'accepted';
   return 'awaitingReview';

@@ -13,9 +13,9 @@ import { fail } from './lib/fail.js';
 import type { V1Database } from './store/v1-database.js';
 import { SqliteApplicationUnitOfWork } from './infrastructure/sqlite-application-unit-of-work.js';
 import { createSystemModule } from './modules/system/index.js';
-import { createTasksModule } from './modules/tasks/index.js';
 import { createReimburseModule } from './modules/reimburse/index.js';
 import { createSearchModule } from './modules/search/index.js';
+import { createFeishuTasksModule } from './application/workflows/feishu-task-module.js';
 
 declare module 'fastify' {
   interface FastifyRequest { identity: SessionIdentity | null }
@@ -45,7 +45,7 @@ export function buildHubServer(options: BuildHubServerOptions): FastifyInstance 
     ? new SessionManager(new SqliteSessionStore(db), SESSION_TTL_MS) : null;
 
   const system = createSystemModule(db);
-  const tasks = createTasksModule({
+  const tasks = createFeishuTasksModule({
     db, clock, directory: system.publicApi, identityMode: settings.identityMode,
   });
   const reimburse = createReimburseModule({

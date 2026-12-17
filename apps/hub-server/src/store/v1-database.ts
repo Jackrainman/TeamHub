@@ -1,12 +1,14 @@
 import { AppSettingsSchema, type AppSettings, type SetupInitRequest } from '@teamhub/hub-contracts';
 import { SqliteDatabase } from './sqlite-db.js';
 
-export const V1_SCHEMA_VERSION = 1;
-const ENTITY_TABLES = [
+export const V1_SCHEMA_VERSION = 2;
+const LEGACY_ENTITY_TABLES = [
   'app_settings', 'groups', 'members', 'tasks', 'reimburse_entries', 'reimburse_batches',
   'reimburse_payouts', 'reimburse_evidence_downloads', 'reimburse_import_jobs',
 ] as const;
-const BUSINESS_TABLES = ENTITY_TABLES.filter((table) => table !== 'app_settings');
+const FEISHU_CACHE_TABLES = ['feishu_task_mirror', 'feishu_task_sync_state', 'feishu_task_sync_issues'] as const;
+const ENTITY_TABLES = [...LEGACY_ENTITY_TABLES, ...FEISHU_CACHE_TABLES] as const;
+const BUSINESS_TABLES = LEGACY_ENTITY_TABLES.filter((table) => table !== 'app_settings');
 
 export class V1Database {
   private constructor(readonly db: SqliteDatabase) {}
@@ -14,31 +16,23 @@ export class V1Database {
   static open(filePath: string): V1Database {
     const db = SqliteDatabase.open(filePath);
     const version = db.readUserVersion();
-    if (version !== 0 && version !== V1_SCHEMA_VERSION) {
+    if (![0, 1, V1_SCHEMA_VERSION].includes(version)) {
       const actual = version;
       db.close();
-      throw new Error(`unsupported database schema ${actual}; expected v1, use scripts/migrate-legacy-to-v1.mjs`);
+      throw new Error(`unsupported database schema ${actual}; expected v1/v2`);
     }
-    if (version === 0) {
-      try {
-        db.tx(() => {
-          db.ensureMetaTable();
-          db.ensureEntityTables(ENTITY_TABLES);
-          db.ensureSingletonEntityTable('reimburse_profile', 'singleton');
-          db.ensureSessionTable();
-          db.setMeta('schema_kind', 'unified');
-          db.setUserVersion(V1_SCHEMA_VERSION);
-        });
-      } catch (error) {
-        db.close();
-        throw error;
-      }
-    } else {
-      db.ensureMetaTable();
-      db.ensureEntityTables(ENTITY_TABLES);
-      db.ensureSingletonEntityTable('reimburse_profile', 'singleton');
-      db.ensureSessionTable();
-      if (db.getMeta('schema_kind') === undefined) db.setMeta('schema_kind', 'unified');
+    try {
+      db.tx(() => {
+        db.ensureMetaTable();
+        db.ensureEntityTables(ENTITY_TABLES);
+        db.ensureSingletonEntityTable('reimburse_profile', 'singleton');
+        db.ensureSessionTable();
+        db.setMeta('schema_kind', 'unified');
+        db.setUserVersion(V1_SCHEMA_VERSION);
+      });
+    } catch (error) {
+      db.close();
+      throw error;
     }
     return new V1Database(db);
   }
@@ -77,6 +71,7 @@ export class V1Database {
     const next = { ...current, dataMode: 'real' as const, updatedAt: now.toISOString() };
     this.db.tx(() => {
       for (const table of BUSINESS_TABLES) this.db.clearTable(table);
+      for (const table of FEISHU_CACHE_TABLES) this.db.clearTable(table);
       this.db.clearTable('sessions');
       this.db.updateRow('app_settings', 'singleton', next);
     });

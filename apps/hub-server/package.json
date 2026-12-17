@@ -1,7 +1,7 @@
 {
   "name": "@teamhub/hub-server",
   "private": true,
-  "version": "1.2.14",
+  "version": "1.3.0",
   "description": "Team Hub backend shell: health, system status, and mock adapter registry",
   "type": "module",
   "main": "dist/main.js",
@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
+    "sync:feishu": "tsx src/worker.ts --once=tasks",
     "kb:import": "node dist/import/import-debug-archive.js",
     "build": "npm run build:contracts && npm run build:local",
     "build:contracts": "tsc -p ../hub-contracts/tsconfig.json",

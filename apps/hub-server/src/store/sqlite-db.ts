@@ -22,7 +22,9 @@ export class SqliteDatabase {
   }
 
   static open(filePath: string): SqliteDatabase {
-    return new SqliteDatabase(new DatabaseSyncCtor(filePath));
+    const db = new DatabaseSyncCtor(filePath);
+    db.exec('PRAGMA busy_timeout = 5000');
+    return new SqliteDatabase(db);
   }
 
   prepare(sql: string) {

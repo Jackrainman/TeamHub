@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { IdentityMode } from '@teamhub/hub-contracts';
 import { isLoopbackOperator } from '../http/helpers.js';
 import { fail } from '../lib/fail.js';
+import { isReadonlyTaskWrite } from '../http/read-only-task-routes.js';
 
 export interface WriteGateOptions {
   writeToken?: string;
@@ -19,6 +20,7 @@ export function registerWriteGate(app: FastifyInstance, opts: WriteGateOptions):
     if (!WRITE_METHODS.has(request.method) || !request.url.startsWith('/api/')) return;
     if (request.url.split('?')[0] === '/api/setup/init') return;
     const path = request.url.split('?')[0];
+    if (isReadonlyTaskWrite(request.method, path)) return;
     const isSessionAuthEndpoint =
       path === '/api/session' &&
       (request.method === 'POST' || request.method === 'DELETE');

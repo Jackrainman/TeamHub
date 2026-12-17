@@ -26,7 +26,7 @@ function render(variant: 'a' | 'b', scope: 'group' | 'team', taskList: Task[] = 
   return renderToStaticMarkup(<LanguageProvider><ResourceWeekMatrix
     variant={variant} scope={scope} year={2026} month={11} today="2026-11-17"
     tasks={taskList} groups={groups} members={members} currentGroupId="grp-1"
-    canCreate canSchedule onOpen={() => undefined} onCreateWeek={() => undefined} onSchedule={() => undefined}
+    onOpen={() => undefined}
   /></LanguageProvider>);
 }
 
@@ -75,6 +75,7 @@ describe('resource week matrix semantics', () => {
     expect(html).not.toContain('aria-expanded="false" data-group-id');
     expect(html).toContain('+1');
     expect(html).toContain('data-week-start="2026-11-02"');
-    expect(html).toContain('在 2026-11-02 所在周新建任务');
+    expect(html).not.toContain('新建任务');
+    expect(html).not.toContain('draggable="true"');
   });
 });

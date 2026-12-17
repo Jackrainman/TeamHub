@@ -4,6 +4,7 @@ import { isLoopbackOperator, readSessionCookie } from '../http/helpers.js';
 import type { SessionManager } from '../identity/session-store.js';
 import { LEGACY_CODE_MAP } from '@teamhub/hub-contracts';
 import { fail } from '../lib/fail.js';
+import { isReadonlyTaskWrite } from '../http/read-only-task-routes.js';
 
 /**
  * 读闸门 + 首登 PIN 闸（AUTH-GATE 公网加固，D-083 身份模式收紧；AUTH-LOGIN-USERNAME 再收紧）。
@@ -63,6 +64,7 @@ export function registerAuthGate(app: FastifyInstance, opts: AuthGateOptions): v
   app.addHook('onRequest', async (request, reply) => {
     if (identityMode !== 'identity') return;
     const path = request.url.split('?')[0];
+    if (isReadonlyTaskWrite(request.method, path)) return;
     if (!path.startsWith('/api/')) return;
 
     if (!request.identity) {

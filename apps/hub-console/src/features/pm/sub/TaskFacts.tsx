@@ -17,6 +17,7 @@ export function TaskFacts({ task, members, acceptance }: {
     {task.plannedStart || task.plannedEnd ? <div className="task-detail__fact"><dt>{t('calendar.drawer.range')}</dt><dd>{task.plannedStart ?? '—'} → {task.plannedEnd ?? '—'}</dd></div> : null}
     {task.status === 'done' && task.completedBy ? <div className="task-detail__fact"><dt>{t('pool.fact.completed')}</dt><dd>{task.completedBy.displayName} {task.completedAt && factTime(task.completedAt)}</dd></div> : null}
     {acceptance === 'accepted' && task.reviewedBy ? <div className="task-detail__fact"><dt>{t('pool.fact.reviewed')}</dt><dd>{task.reviewedBy.displayName} {task.reviewedAt && factTime(task.reviewedAt)}{task.reviewNote ? ` · ${task.reviewNote}` : ''}</dd></div> : null}
+    {acceptance === 'accepted' && !task.reviewedBy && task.feishu?.reviewerIds?.length ? <div className="task-detail__fact"><dt>{t('pool.fact.reviewed')}</dt><dd>{task.feishu.reviewerIds.map(id => memberOptionLabel(members, id)).join('、')}</dd></div> : null}
     {rejected ? <div className="task-detail__fact task-detail__fact--warn"><dt>{t('pool.fact.rejected')}</dt><dd>{task.reviewNote}</dd></div> : null}
   </dl>;
 }

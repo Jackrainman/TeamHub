@@ -1,4 +1,4 @@
-export type DomainId = 'tasks' | 'system' | 'reimburse' | 'search';
+export type DomainId = 'tasks' | 'system' | 'reimburse' | 'search' | 'integrations';
 export interface DomainDescriptor {
   id: DomainId;
   title: string;
@@ -13,4 +13,5 @@ export const DOMAINS: readonly DomainDescriptor[] = [
   { id: 'reimburse', title: '报销条目、材料、核对、核准、打款与导出', group: 'pillar',
     packages: { contracts: 'reimburse', server: 'reimburse', console: 'reimburse' } },
   { id: 'search', title: '任务、成员与报销窄搜索', group: 'support', packages: { server: 'search', console: 'search' } },
+  { id: 'integrations', title: '飞书 Bitable 只读任务镜像', group: 'support', packages: { server: 'integrations' } },
 ] as const;

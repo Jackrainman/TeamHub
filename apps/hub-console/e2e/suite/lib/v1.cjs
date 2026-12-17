@@ -63,13 +63,22 @@ async function startV1Server(options = {}) {
       { title: 'E2E未安排任务', summary: '没有计划日期', start: null, end: null },
       { title: 'E2E他人任务', summary: '范围过滤', start: key(0), end: key(0), ownerId: ids.reviewer },
     ];
-    for (const seed of seeds) {
-      const response = await api('admin', 'POST', '/api/tasks', {
-        groupId: ids.groupId, title: seed.title, rawSummary: seed.summary, ownerId: seed.ownerId ?? ids.owner,
-        collaboratorIds: [], intrinsicComplexity: 'normal', plannedStart: seed.start, plannedEnd: seed.end,
-      });
-      assert.equal(response.statusCode, 201, response.body);
-    }
+    const { createFeishuTaskSource } = await load('apps/hub-server/dist/application/workflows/feishu-task-module.js');
+    const records = seeds.map((seed, index) => ({
+      record_id: `rec-e2e-${index + 1}`,
+      fields: {
+        TeamHubID: `task-v1-e2e-${index + 1}`, 标题: seed.title, 组: '电路',
+        负责人: seed.ownerId === ids.reviewer ? 'reviewer' : 'owner', 协作人: '', 状态: '进行中',
+        开始日期: seed.start ? Date.parse(`${seed.start}T00:00:00.000Z`) : null,
+        结束日期: seed.end ? Date.parse(`${seed.end}T00:00:00.000Z`) : null,
+        备注: seed.summary,
+      },
+    }));
+    const source = createFeishuTaskSource({
+      db: database.db, directory: settings, clock: { now: () => new Date() },
+      remote: { listAllTaskRecords: async () => records },
+    });
+    await source.syncTasks();
   }
   const baseUrl = await app.listen({ host: '127.0.0.1', port: 0 });
   return { app, database, root, baseUrl, evidenceDir, ids, passwords: PASSWORDS, api,
