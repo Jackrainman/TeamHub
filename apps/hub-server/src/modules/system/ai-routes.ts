@@ -17,8 +17,8 @@ export function registerAiSettingsRoutes(app: FastifyInstance, deps: {
 }): void {
   const client = new AiClient(deps.fetcher);
   const requireAdmin = async (request: FastifyRequest, reply: Parameters<typeof fail>[0]): Promise<boolean> => {
-    if (deps.identityMode !== 'identity' || await deps.system.isSuperAdmin(request.identity?.memberId ?? '')) return true;
-    void fail(reply, 'FORBIDDEN', { status: 403, detail: '该操作需管理员权限' });
+    if (deps.identityMode !== 'identity' || await deps.system.canConfigureAi(request.identity?.memberId ?? '')) return true;
+    void fail(reply, 'FORBIDDEN', { status: 403, detail: '该操作需队长或组长权限' });
     return false;
   };
   const response = () => {

@@ -14,7 +14,6 @@ function importFile(id, status) {
     error: status === 'unreadable' ? 'xml: parse failed' : null, removedAt: status === 'removed' ? '2026-11-20T00:00:00.000Z' : null,
   };
 }
-
 function importJob(id, status, queuePosition, files) {
   return {
     id: `reimp-${id}`, memberId: 'member-v1-4', status, queuePosition,
@@ -22,7 +21,6 @@ function importJob(id, status, queuePosition, files) {
     files, pairs: [], confirmedEntryIds: [], history: [], error: null,
   };
 }
-
 async function openReimburse(page) {
   await page.getByRole('button', { name: '报销', exact: true }).click();
   await page.locator('.reimb-page').waitFor();
@@ -33,56 +31,18 @@ async function openReimburse(page) {
   const hub = await startV1Server();
   const screenshots = [];
   try {
-    const created = await hub.api('admin', 'POST', '/api/reimburse/entries', {
-      kind: 'expense', expenseType: 'purchase', summary: '合成报销条目', recognitionSource: 'manual',
-      invoiceDate: '2026-11-20', totalAmountFen: 1860, items: [],
-      materials: { invoice: false, paymentShot: false, inspection: false },
-    });
-    assert.equal(created.statusCode, 201, created.body);
-
     await withBrowser(async page => {
       await login(page, hub, 'admin');
       await openReimburse(page);
-      const row = page.locator('.reimb-table tbody tr').filter({ hasText: '合成报销条目' });
-      await row.getByRole('button', { name: '查看 / 编辑', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: '查看 / 编辑', exact: true });
-      await dialog.waitFor();
-      assert.ok((await dialog.getAttribute('class')).includes('drawer--center'));
-      assert.ok((await dialog.getAttribute('class')).includes('drawer--lg'));
-      assert.equal(await page.locator('.reimb-evidence__toggle').getAttribute('aria-expanded'), 'true');
-      assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden');
-      await page.locator('.reimb-evidence__kind').first().getByRole('button', { name: '上传原件', exact: true }).click();
-      await page.locator('.reimb-evidence input[type="file"]').setInputFiles({ name: 'synthetic-invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('synthetic evidence only') });
-      await page.getByText('synthetic-invoice.pdf', { exact: true }).waitFor();
-      const evidenceItem = page.locator('.reimb-evidence__list li').filter({ hasText: 'synthetic-invoice.pdf' });
-      await evidenceItem.locator('.reimb-evidence__kind-badge').getByText('发票原件', { exact: true }).waitFor();
-      assert.match(await evidenceItem.getByRole('link', { name: '下载', exact: true }).getAttribute('href'), /\/evidence\/.*\/download$/);
-
-      for (const width of [1440, 1000]) {
-        await page.setViewportSize({ width, height: 1000 });
-        await assertNoOverflow(page);
-        const box = await dialog.boundingBox();
-        assert.ok(box.width <= 1000 && box.width <= width, JSON.stringify(box));
-        const screenshot = path.join(outputDir, `entry-detail-${width}.png`);
-        await page.screenshot({ path: screenshot, fullPage: true });
-        screenshots.push(screenshot);
-      }
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'detached' });
-      assert.notEqual(await page.evaluate(() => document.body.style.overflow), 'hidden');
-
-      const exportMenu = page.locator('.reimb-more');
-      assert.equal((await exportMenu.locator('summary').innerText()).trim(), '导出');
-      await exportMenu.locator('summary').click();
-      assert.deepEqual(await exportMenu.locator('.reimb-more__menu button').allInnerTexts(), ['仅导出 XLSX', '导出 XLSX + 原件']);
-      assert.equal(await exportMenu.getByText('更多', { exact: true }).count(), 0);
-      await exportMenu.locator('summary').click();
+      assert.equal(await page.locator('.reimb-table').count(), 0);
+      assert.equal(await page.locator('.reimb-more').count(), 0);
+      assert.equal(await page.getByRole('button', { name: '新建一笔', exact: true }).count(), 0);
 
       const jobs = [
         importJob('parsing', 'parsing', null, [importFile('parsed', 'parsed'), importFile('failed', 'unreadable'), importFile('waiting', 'uploading'), importFile('removed', 'removed')]),
         importJob('queued', 'queued', 2, [importFile('queued-file', 'pending')]),
       ];
-      await page.route('**/api/reimburse/imports', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobs }) }));
+      await page.route('**/api/reimburse/imports', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobs, aiGroupingConfigured: false }) }));
       await page.reload();
       await openReimburse(page);
       const parsingCard = page.locator('.reimb-import-job[data-job-status="parsing"]');
@@ -119,8 +79,9 @@ async function openReimburse(page) {
       await readyCard.waitFor({ state: 'detached' });
       const purged = await hub.api('admin', 'GET', `/api/reimburse/imports/${jobId}`);
       assert.equal(purged.statusCode, 404);
+      assert.equal(hub.database.db.rowCount('reimburse_entries'), 0);
     });
-    console.log(`PASS reimburse-ux-pass: centered evidence, export labels, progress, queue, purge; ${screenshots.length} screenshots`);
+    console.log(`PASS reimburse-ux-pass: thin-shell progress, queue, purge; ${screenshots.length} screenshots`);
     for (const screenshot of screenshots) console.log(`SCREENSHOT ${screenshot}`);
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

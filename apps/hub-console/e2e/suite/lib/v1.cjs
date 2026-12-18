@@ -51,6 +51,8 @@ async function startV1Server(options = {}) {
     }
   });
   const settings = createSystemModule(database.db).publicApi;
+  const reimburseWrites = [];
+  const reimburseRecords = new Map();
   const previousEvidence = process.env.TEAMHUB_EVIDENCE_FILES_DIR;
   process.env.TEAMHUB_EVIDENCE_FILES_DIR = evidenceDir;
   const app = buildHubServer({
@@ -59,7 +61,30 @@ async function startV1Server(options = {}) {
       appId: 'cli_test', appSecret: 'test-only-secret', redirectUri: 'http://localhost/api/auth/feishu/callback',
       tenantKey: 'tenant_test', adminOpenIds: ['ou_admin'], fetcher: feishuTestFetcher,
     },
-    ai: options.ai ? { fetcher: async () => Response.json({ data: [{ id: 'model-a' }, { id: 'model-b' }] }) } : undefined,
+    ai: options.ai ? { fetcher: async (input, init) => {
+      if (String(input).endsWith('/v1/chat/completions')) {
+        return Response.json({ choices: [{ message: { content: JSON.stringify({
+          invoiceNo: '22345678901234567890', invoiceType: 'vatOrdinary', invoiceDate: '2026-11-20',
+          seller: 'AI E2E 商店', totalAmountFen: 3680,
+          items: [{ name: 'AI E2E 采购物料', quantity: 1, amountFen: 3680 }],
+        }) } }] });
+      }
+      return Response.json({ data: [{ id: 'model-a' }, { id: 'model-b' }] });
+    } } : undefined,
+    reimburse: { remote: {
+      createReimburseRecord: async fields => {
+        const recordId = `rec-e2e-${reimburseWrites.length + 1}`;
+        reimburseWrites.push({ action: 'create', recordId, fields });
+        reimburseRecords.set(recordId, { ...fields });
+        return recordId;
+      },
+      updateReimburseRecord: async (recordId, fields) => {
+        reimburseWrites.push({ action: 'update', recordId, fields });
+        reimburseRecords.set(recordId, { ...fields });
+      },
+      getReimburseRecord: async recordId => ({ record_id: recordId, fields: reimburseRecords.get(recordId) }),
+      uploadReimburseAttachment: async file => `token-e2e-${file.name}`,
+    } },
   });
   const ids = { groupId: settings.listGroups()[0].id };
   for (const name of ['admin', 'owner', 'reviewer', 'newbie']) ids[name] = settings.listMembers().find(member => member.displayName === name).id;
@@ -110,7 +135,7 @@ async function startV1Server(options = {}) {
     await source.syncTasks();
   }
   const baseUrl = await app.listen({ host: '127.0.0.1', port: 0 });
-  return { app, database, root, baseUrl, evidenceDir, ids, api, sessionCookie,
+  return { app, database, root, baseUrl, evidenceDir, ids, api, sessionCookie, reimburseWrites,
     async close() {
       await app.close();
       database.close();

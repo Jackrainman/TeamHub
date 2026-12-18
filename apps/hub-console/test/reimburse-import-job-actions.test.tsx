@@ -13,7 +13,7 @@ function job(confirmedEntryIds: string[], status: 'ready' | 'queued' = 'ready', 
 
 function render(jobValue: ReimburseImportJobView) {
   return renderToStaticMarkup(<ReimburseImportJobs
-    jobs={[jobValue]} canWrite onReview={() => {}} onOpenEntry={() => {}}
+    jobs={[jobValue]} canWrite onReview={() => {}}
     onReparse={() => {}} onDeleteFile={() => {}} onDismiss={() => {}}
     onClose={() => {}} onPurge={() => {}}
   />);

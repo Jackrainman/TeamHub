@@ -65,7 +65,6 @@ interface ReimburseImportJobsProps {
   canWrite: boolean;
   finance?: boolean;
   onReview: (jobId: string, pairId: string) => void;
-  onOpenEntry: (entryId: string) => void;
   onReparse: (jobId: string) => void;
   onDeleteFile: (jobId: string, fileId: string) => void;
   onDismiss: (jobId: string, pairId: string) => void;
@@ -73,7 +72,7 @@ interface ReimburseImportJobsProps {
   onPurge: (jobId: string) => void;
 }
 
-function ReimburseImportJobCard({ job, canWrite, onReview, onOpenEntry, onReparse, onDeleteFile, onDismiss, onClose, onPurge }: Omit<ReimburseImportJobsProps, 'jobs'> & { job: ReimburseImportJobView }) {
+function ReimburseImportJobCard({ job, canWrite, onReview, onReparse, onDeleteFile, onDismiss, onClose, onPurge }: Omit<ReimburseImportJobsProps, 'jobs'> & { job: ReimburseImportJobView }) {
   const matchedPairs = job.pairs.filter(pair => pair.status === 'matched');
   const pendingPairs = job.pairs.filter(pair => pair.status === 'pending');
   const confirmedPairs = job.pairs.filter(pair => pair.status === 'confirmed');
@@ -100,6 +99,7 @@ function ReimburseImportJobCard({ job, canWrite, onReview, onOpenEntry, onRepars
         <h3>待确认 <span>{matchedPairs.length}</span></h3>
         {matchedPairs.length === 0 ? <p className="reimb-import-pool__empty">暂无证据齐全的配对</p> : matchedPairs.map(pair => <div className="reimb-import-candidate" key={pair.id}>
           <div><strong>{formatAmountFen(pair.amountFen)}</strong><small>{pair.draft.summary ?? '待补充摘要'} · {importPairAmountApproxNotice(pair, job.files) ?? '高置信同价配对'}</small></div>
+          {pair.confirmError && <p className="form-hint form-hint--warn" role="alert">飞书写入失败，候选与原件已保留，可直接重试。</p>}
           <button type="button" className="btn btn--secondary btn--sm" disabled={!canWrite} onClick={() => onReview(job.id, pair.id)}>核对并建单<ChevronRight size={14} /></button>
         </div>)}
       </section>
@@ -117,8 +117,7 @@ function ReimburseImportJobCard({ job, canWrite, onReview, onOpenEntry, onRepars
       <section className="reimb-import-pool" aria-label="已建单">
         <h3>已建单 <span>{confirmedPairs.length}</span></h3>
         {confirmedPairs.length === 0 ? <p className="reimb-import-pool__empty">确认后会出现在这里</p> : confirmedPairs.map(pair => <div className="reimb-import-candidate" key={pair.id}>
-          <div><strong>{formatAmountFen(pair.amountFen)}</strong><small>条目 {pair.confirmedEntryId}</small></div>
-          {pair.confirmedEntryId && <button type="button" className="btn btn--secondary btn--sm" onClick={() => onOpenEntry(pair.confirmedEntryId!)}>查看条目</button>}
+          <div><strong>{formatAmountFen(pair.amountFen)}</strong><small>已写入飞书 · 记录 {pair.confirmedEntryId}</small></div>
         </div>)}
       </section>
     </div>

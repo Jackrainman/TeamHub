@@ -43,6 +43,7 @@ export interface ReimburseSegment {
   updateReimburseEvidenceKind(id: string, evidenceId: string, req: UpdateReimburseEvidenceRequest): Promise<UploadReimburseEvidenceResponse>;
   getReimburseImports(): Promise<ReimburseImportJobsResponse>;
   uploadReimburseImport(files: File[]): Promise<ReimburseImportJobResponse>;
+  uploadAiReimburseImport(files: File[]): Promise<ReimburseImportJobResponse>;
   confirmReimburseImport(id: string, req: ConfirmReimburseImportRequest): Promise<ReimburseImportJobResponse>;
   reparseReimburseImport(id: string): Promise<ReimburseImportJobResponse>;
   deleteReimburseImportFile(id: string, fileId: string): Promise<ReimburseImportJobResponse>;
@@ -104,6 +105,9 @@ export function createReimburseSegment(ctx: HttpContext): ReimburseSegment {
     async getReimburseImports() { return fetchJson(`${baseUrl}/api/reimburse/imports`, ReimburseImportJobsResponseSchema, fetcher); },
     async uploadReimburseImport(files) {
       return postMultiFormData(`${baseUrl}/api/reimburse/imports`, files, ReimburseImportJobResponseSchema, fetcher, writeToken);
+    },
+    async uploadAiReimburseImport(files) {
+      return postMultiFormData(`${baseUrl}/api/reimburse/imports/ai-group`, files, ReimburseImportJobResponseSchema, fetcher, writeToken);
     },
     async confirmReimburseImport(id, req) {
       return postJson(`${baseUrl}/api/reimburse/imports/${encodeURIComponent(id)}/confirm`, req, ReimburseImportJobResponseSchema, fetcher, writeToken);

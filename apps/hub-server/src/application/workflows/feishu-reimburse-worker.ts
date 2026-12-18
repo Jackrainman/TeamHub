@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ParsedInvoice } from '@teamhub/hub-contracts';
+import { enrichInvoiceWithAi, type InvoiceAiExtractor } from '../../infrastructure/invoice-ai.js';
 import { parseReimburseImportFile, type ImportFileParseResult } from '../../infrastructure/invoice-document-parser.js';
 import type { FeishuBitableRecord } from '../../modules/integrations/public.js';
 
@@ -23,7 +24,7 @@ export interface ReimburseOcrWorkerOptions {
   tempParent?: string;
   now?: () => Date;
   parser?: (ext: string, content: Buffer) => Promise<ImportFileParseResult>;
-  ai?: { extractInvoice(text: string): Promise<ParsedInvoice> };
+  ai?: InvoiceAiExtractor;
   fingerprintFor?: (record: FeishuReimburseRecord) => string;
 }
 export type ReimburseMatchStatus = '已匹配' | '差异' | '待人工';
@@ -95,11 +96,8 @@ export async function runFeishuReimburseOcrOnce(options: ReimburseOcrWorkerOptio
       const bytes = await remote.downloadMedia(files[0].file_token);
       const tempFile = path.join(tempDir, `invoice${ext}`);
       fs.writeFileSync(tempFile, bytes, { mode: 0o600 });
-      const parsedFile = await parser(ext, fs.readFileSync(tempFile));
-      let parsed: ParsedInvoice | null = parsedFile.parsed;
-      if ((!parsed || !parsed.invoiceNo || parsed.totalAmountFen === null) && options.ai && parsedFile.text.trim()) {
-        parsed = await options.ai.extractInvoice(parsedFile.text);
-      }
+      const parsedFile = await enrichInvoiceWithAi(await parser(ext, fs.readFileSync(tempFile)), options.ai);
+      const parsed: ParsedInvoice | null = parsedFile.parsed;
       if (!parsed) throw new Error('INVOICE_PARSE_FAILED');
       const match = compareReimburseAmounts(declaredFen(candidate), parsed.totalAmountFen);
       const fields: Record<string, unknown> = {

@@ -6,12 +6,10 @@ import type { ConsolePage } from '../../console-pages';
 import { SideDrawer } from '../../components/SideDrawer';
 import { useGlobalSearch } from './hooks';
 
-// 搜索结果只落在仍存在的任务、成员与报销页。
-// 其行按「无落点」过滤掉，不做假跳转。
+// 搜索结果只落在任务与成员；报销主账留在飞书，不做本地索引。
 const RESULT_TARGET: Record<string, { page: ConsolePage; label: TranslationKey }> = {
   task: { page: 'workbench', label: 'expected.searchTask' },
   member: { page: 'settings', label: 'expected.searchMember' },
-  reimburse: { page: 'reimburse', label: 'expected.searchReimburse' },
 };
 export function GlobalSearch({ client, onNavigate, availablePages }: {
   client: HubApiClient; onNavigate: (page: ConsolePage) => void; availablePages: ConsolePage[];

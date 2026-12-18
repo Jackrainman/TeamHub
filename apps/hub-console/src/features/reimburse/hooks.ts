@@ -87,6 +87,13 @@ export function useUploadReimburseImport(client: ReimburseSegment, source: strin
   });
 }
 
+export function useUploadAiReimburseImport(client: ReimburseSegment, source: string) {
+  return useHubMutation({
+    invalidateKeys: [queryKeys.reimburse.imports(source)],
+    mutationFn: (files: File[]) => client.uploadAiReimburseImport(files),
+  });
+}
+
 export function useConfirmReimburseImport(client: ReimburseSegment, source: string, onSuccess?: () => void) {
   return useHubMutation({
     invalidateKeys: [queryKeys.reimburse.imports(source), queryKeys.reimburse.entries(source), queryKeys.reimburse.batches(source)],

@@ -9,7 +9,8 @@ export type ApplicationErrorKind =
   | 'unauthorized'
   | 'not_found'
   | 'forbidden'
-  | 'conflict';
+  | 'conflict'
+  | 'upstream';
 
 /** HTTP 无关的统一应用错误；presentation 只按 kind 映射状态码，按 code 给客户端稳定分支。 */
 export class ApplicationError extends Error {

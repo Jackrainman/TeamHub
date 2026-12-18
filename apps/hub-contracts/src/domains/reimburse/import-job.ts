@@ -69,6 +69,10 @@ export const ReimburseImportPairSchema = z.object({
   reasons: z.array(z.string()),
   reason: ReimburseImportPendingReasonSchema.nullable(),
   confirmedEntryId: z.string().min(1).nullable(),
+  feishuRecordId: z.string().min(1).nullable().default(null),
+  confirmClientRequestId: z.string().uuid().nullable().default(null),
+  attachmentTokens: z.record(z.string().min(1)).default({}),
+  confirmError: z.string().nullable().default(null),
 });
 
 export const ReimburseImportHistoryEventSchema = z.object({
@@ -82,6 +86,7 @@ export const ReimburseImportHistoryEventSchema = z.object({
 export const ReimburseImportJobSchema = z.object({
   id: z.string().min(1),
   memberId: z.string().min(1),
+  groupingMode: z.enum(['rules', 'ai']).default('rules'),
   status: z.enum(['queued', 'parsing', 'ready', 'closed']),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
@@ -96,7 +101,10 @@ export const ReimburseImportJobViewSchema = ReimburseImportJobSchema.extend({
   queuePosition: z.number().int().positive().nullable().default(null),
 });
 export const ReimburseImportJobResponseSchema = z.object({ job: ReimburseImportJobViewSchema });
-export const ReimburseImportJobsResponseSchema = z.object({ jobs: z.array(ReimburseImportJobViewSchema) });
+export const ReimburseImportJobsResponseSchema = z.object({
+  jobs: z.array(ReimburseImportJobViewSchema),
+  aiGroupingConfigured: z.boolean().default(false),
+});
 export const ReimburseImportPurgeResponseSchema = z.object({ id: z.string().min(1), purgedAt: isoDateTimeSchema });
 export const ReimburseImportListQuerySchema = z.object({ memberId: z.string().min(1).optional() });
 export const ConfirmReimburseImportRequestSchema = z.object({
@@ -299,7 +307,8 @@ export function matchReimburseImportFiles(
         ...(invoice?.recognitionSource === 'ocr' ? ['ocr-recognition'] : []),
         ...(approximate ? ['amount-approx'] : []),
       ],
-      reason, confirmedEntryId: null,
+      reason, confirmedEntryId: null, feishuRecordId: null, confirmClientRequestId: null,
+      attachmentTokens: {}, confirmError: null,
     };
   };
 

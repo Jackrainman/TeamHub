@@ -16,6 +16,26 @@ describe('administrator AI settings', () => {
     expect(response.json()).toMatchObject({ baseUrl: 'http://127.0.0.1:3001', hasApiKey: false });
   });
 
+  it('allows a group lead to read and update the shared AI connection while ordinary members stay forbidden', async () => {
+    hub = createTestHub();
+    const owner = await login(hub.app, 'owner');
+    expect((await hub.app.inject({ method: 'GET', url: '/api/system/ai-settings', headers: { cookie: owner } })).statusCode).toBe(403);
+    const member = hub.database.db.getRow<Record<string, unknown>>('members', 'member-v1-1')!;
+    hub.database.db.updateRow('members', 'member-v1-1', { ...member, role: 'groupAdmin' });
+
+    const saved = await hub.app.inject({ method: 'PUT', url: '/api/system/ai-settings', headers: { cookie: owner },
+      payload: { baseUrl: 'http://127.0.0.1:3001', model: 'shared-model', apiKey: 'group-lead-shared-key' } });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.body).not.toContain('group-lead-shared-key');
+    expect(saved.json()).toMatchObject({ model: 'shared-model', hasApiKey: true });
+    const tested = await hub.app.inject({ method: 'POST', url: '/api/system/ai-settings/test', headers: { cookie: owner }, payload: {} });
+    expect(tested.statusCode).toBe(502);
+    expect(tested.body).not.toContain('group-lead-shared-key');
+
+    const reviewer = await login(hub.app, 'reviewer');
+    expect((await hub.app.inject({ method: 'GET', url: '/api/system/ai-settings', headers: { cookie: reviewer } })).statusCode).toBe(403);
+  });
+
   it('stores keys outside app_settings and returns only a mask', async () => {
     hub = createTestHub();
     const admin = await login(hub.app, 'admin');

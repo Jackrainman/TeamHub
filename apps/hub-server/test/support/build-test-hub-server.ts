@@ -34,7 +34,15 @@ function feishuTestFetcher(input: string | URL | Request, init?: RequestInit): P
   return Promise.resolve(new Response('not found', { status: 404 }));
 }
 
-export function createTestHub(now = '2026-11-17T04:00:00.000Z', options: { aiFetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response> } = {}): TestHub {
+export function createTestHub(now = '2026-11-17T04:00:00.000Z', options: {
+  aiFetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+  reimburseRemote?: {
+    createReimburseRecord(fields: Record<string, unknown>): Promise<string>;
+    updateReimburseRecord(recordId: string, fields: Record<string, unknown>): Promise<void>;
+    getReimburseRecord(recordId: string): Promise<{ record_id: string; fields: Record<string, unknown> }>;
+    uploadReimburseAttachment(file: { name: string; content: Buffer }): Promise<string>;
+  };
+} = {}): TestHub {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v1-server-'));
   const database = openV1Database(path.join(root, 'teamhub.sqlite'));
   database.initialize({ dataMode: 'real', identityMode: 'identity' }, new Date(now));
@@ -62,6 +70,23 @@ export function createTestHub(now = '2026-11-17T04:00:00.000Z', options: { aiFet
   const system = createSystemModule(database.db).publicApi;
   const evidenceDir = path.join(root, 'evidence');
   process.env.TEAMHUB_EVIDENCE_FILES_DIR = evidenceDir;
+  let testRecordSequence = 0;
+  const remoteFields = new Map<string, Record<string, unknown>>();
+  const defaultReimburseRemote = {
+    async createReimburseRecord(fields: Record<string, unknown>) {
+      testRecordSequence += 1;
+      const recordId = `rec-test-${testRecordSequence}`;
+      remoteFields.set(recordId, { ...fields });
+      return recordId;
+    },
+    async updateReimburseRecord(recordId: string, fields: Record<string, unknown>) { remoteFields.set(recordId, { ...fields }); },
+    async getReimburseRecord(recordId: string) {
+      const fields = remoteFields.get(recordId);
+      if (!fields) throw new Error('missing test record');
+      return { record_id: recordId, fields };
+    },
+    async uploadReimburseAttachment(file: { name: string; content: Buffer }) { return `token-${file.name}`; },
+  };
   const app = buildHubServer({
     database,
     clock: new FixedClock(new Date(now)),
@@ -71,6 +96,7 @@ export function createTestHub(now = '2026-11-17T04:00:00.000Z', options: { aiFet
       adminOpenIds: ['ou_admin'], fetcher: feishuTestFetcher,
     },
     ai: options.aiFetcher ? { fetcher: options.aiFetcher } : undefined,
+    reimburse: { remote: options.reimburseRemote ?? defaultReimburseRemote },
   });
   return {
     app, database, system, root,

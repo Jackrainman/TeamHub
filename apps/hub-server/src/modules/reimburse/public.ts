@@ -1,14 +1,15 @@
 import type { FastifyInstance } from 'fastify';
-import type { IdentityMode, ReimburseEntry, SessionIdentity } from '@teamhub/hub-contracts';
+import type { IdentityMode } from '@teamhub/hub-contracts';
 import type { ApplicationUnitOfWork } from '../../application/unit-of-work.js';
 import type { Clock } from '../../clock.js';
 import type { SqliteDatabase } from '../../store/sqlite-db.js';
 import { LocalEvidenceFileStorage } from './evidence-file-storage.js';
-import { ReimburseImportService } from './import-service.js';
+import { ReimburseImportService, type ReimburseAiPort } from './import-service.js';
+export type { ReimburseFeishuRemote } from './feishu-confirm.js';
 import { LocalReimburseImportStorage } from './import-file-storage.js';
 import { SqliteReimburseImportRepository } from './import-sqlite-repository.js';
 import { registerReimburseImportRoutes } from './import-routes.js';
-import { registerReimburseRoutes } from './routes.js';
+import { registerReimburseShellRoutes } from './shell-routes.js';
 import { ReimburseService } from './service.js';
 import { SqliteReimburseRepository } from './sqlite-repository.js';
 
@@ -18,17 +19,7 @@ export interface ReimburseAdminPort {
   displayNames?(): Promise<Record<string, string>>;
 }
 
-export type ReimburseSearchRow = Pick<
-  ReimburseEntry,
-  'id' | 'summary' | 'invoiceNo' | 'workflowStatus' | 'totalAmountFen'
->;
-
-export interface ReimbursePublicApi {
-  listForSearch(identity: SessionIdentity | null): Promise<ReimburseSearchRow[]>;
-}
-
 export interface ReimburseModule {
-  publicApi: ReimbursePublicApi;
   registerRoutes(app: FastifyInstance): void;
 }
 
@@ -38,6 +29,8 @@ export interface CreateReimburseModuleOptions {
   admin: ReimburseAdminPort;
   unitOfWork: ApplicationUnitOfWork;
   identityMode: IdentityMode;
+  ai?: ReimburseAiPort;
+  remote?: import('./feishu-confirm.js').ReimburseFeishuRemote;
 }
 
 export function createReimburseModule(options: CreateReimburseModuleOptions): ReimburseModule {
@@ -51,23 +44,13 @@ export function createReimburseModule(options: CreateReimburseModuleOptions): Re
     evidenceStorage,
   );
   const importService = new ReimburseImportService(
-    SqliteReimburseImportRepository.fromSharedDb(options.db), repository, service,
-    new LocalReimburseImportStorage(() => evidenceStorage.dir()), evidenceStorage,
-    options.admin, options.unitOfWork, options.clock,
+    SqliteReimburseImportRepository.fromSharedDb(options.db), repository,
+    new LocalReimburseImportStorage(() => evidenceStorage.dir()),
+    options.admin, options.clock, options.ai, options.remote,
   );
   return {
-    publicApi: {
-      listForSearch: async (identity) => (await service.listEntries(identity,
-        identity && await options.admin.isSuperAdmin(identity.memberId) ? 'all' : 'mine')).map((entry) => ({
-        id: entry.id,
-        summary: entry.summary,
-        invoiceNo: entry.invoiceNo,
-        workflowStatus: entry.workflowStatus,
-        totalAmountFen: entry.totalAmountFen,
-      })),
-    },
     registerRoutes(app) {
-      registerReimburseRoutes(app, { service });
+      registerReimburseShellRoutes(app, service);
       registerReimburseImportRoutes(app, importService);
     },
   };

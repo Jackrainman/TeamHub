@@ -1,18 +1,19 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   appError,
+  ApplicationError,
 } from '../../application/application-error.js';
-import type { ActorRef, ConfirmReimburseImportRequest, ReimburseEvidence, ReimburseImportFile, ReimburseImportJob, ReimburseImportJobView, ReimburseImportPair } from '@teamhub/hub-contracts';
+import type { ActorRef, ConfirmReimburseImportRequest, ReimburseImportFile, ReimburseImportJob, ReimburseImportJobView, ReimburseImportPair } from '@teamhub/hub-contracts';
 import { matchReimburseImportFiles, REIMBURSE_EVIDENCE_MAX_PER_ENTRY, emptyReimburseImportCandidates } from '@teamhub/hub-contracts';
 import type { Clock } from '../../clock.js';
-import type { ApplicationUnitOfWork } from '../../application/unit-of-work.js';
 import type { ReimburseAdminPort } from './public.js';
-import type { ReimburseEvidenceStorage, ReimburseRepository } from './repository.js';
-import type { ReimburseService } from './service.js';
+import type { ReimburseRepository } from './repository.js';
 import { SqliteReimburseImportRepository } from './import-sqlite-repository.js';
 import { LocalReimburseImportStorage } from './import-file-storage.js';
 import { parseReimburseImportFile, unzipReimburseImport } from './import-parser.js';
 import { evidenceExtOf } from '@teamhub/hub-contracts';
+import { enrichInvoiceWithAi, type InvoiceAiExtractor } from '../../infrastructure/invoice-ai.js';
+import { feishuFieldsForImportConfirmation, type ReimburseFeishuRemote } from './feishu-confirm.js';
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.ofd', '.xml', '.jpg', '.jpeg', '.png', '.zip']);
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -23,6 +24,10 @@ const IMPORT_CONTENT_TYPES: Record<string, string> = {
 };
 
 export interface ReimburseImportUpload { name: string; content: Buffer }
+
+export interface ReimburseAiPort extends InvoiceAiExtractor {
+  isConfigured(): boolean;
+}
 
 function blankFile(id: string, name: string, content: Buffer, sha256: string): ReimburseImportFile {
   return {
@@ -62,16 +67,16 @@ function importParseError(ext: string, error: unknown): string {
 export class ReimburseImportService {
   private queue: Promise<void> = Promise.resolve();
   private fifo: string[] = [];
+  private readonly confirming = new Set<string>();
 
   constructor(
     private readonly jobs: SqliteReimburseImportRepository,
     private readonly entries: ReimburseRepository,
-    private readonly entryService: ReimburseService,
     private readonly storage: LocalReimburseImportStorage,
-    private readonly evidenceStorage: ReimburseEvidenceStorage,
     private readonly admin: ReimburseAdminPort,
-    private readonly unitOfWork: ApplicationUnitOfWork,
     private readonly clock: Clock,
+    private readonly ai?: ReimburseAiPort,
+    private readonly remote?: ReimburseFeishuRemote,
   ) {
     const now = this.clock.now().toISOString();
     for (const job of this.jobs.listJobs()) {
@@ -101,6 +106,10 @@ export class ReimburseImportService {
     return job.status === 'queued' || job.status === 'parsing';
   }
 
+  canAiGroup(): boolean {
+    return this.ai?.isConfigured() ?? false;
+  }
+
   private hash(content: Buffer): string {
     return createHash('sha256').update(content).digest('hex');
   }
@@ -110,7 +119,7 @@ export class ReimburseImportService {
       .filter(file => file.status !== 'duplicate' && file.status !== 'removed').map(file => file.sha256));
   }
 
-  async createJob(actor: ActorRef, uploads: ReimburseImportUpload[]): Promise<ReimburseImportJobView> {
+  async createJob(actor: ActorRef, uploads: ReimburseImportUpload[], groupingMode: 'rules' | 'ai' = 'rules'): Promise<ReimburseImportJobView> {
     if (!uploads.length) throw appError('validation', 'REIMBURSE_EXPORT_EMPTY', '至少上传一个文件');
     if (uploads.length > 50) throw appError('validation', 'REIMBURSE_EVIDENCE_LIMIT', '单次最多上传 50 个文件');
     for (const upload of uploads) {
@@ -134,7 +143,7 @@ export class ReimburseImportService {
       files.push(file);
     }
     const job: ReimburseImportJob = {
-      id, memberId: actor.id, status: 'queued', createdAt: at, updatedAt: at,
+      id, memberId: actor.id, groupingMode, status: 'queued', createdAt: at, updatedAt: at,
       files, pairs: [], confirmedEntryIds: [], history: [], error: null,
     };
     this.jobs.saveJob(job);
@@ -187,7 +196,10 @@ export class ReimburseImportService {
           parsedFiles.push({ ...file, status: 'unreadable', error: 'unsupported' }); continue;
         }
         try {
-          const parsed = await parseReimburseImportFile(file.ext, await this.storage.read(id, file.id, file.ext), profile);
+          let parsed = await parseReimburseImportFile(file.ext, await this.storage.read(id, file.id, file.ext), profile);
+          if (job.groupingMode === 'ai' && parsed.role !== 'paymentShot' && parsed.role !== 'inspection') {
+            parsed = await enrichInvoiceWithAi(parsed, this.ai, true);
+          }
           const next = { ...file, ...parsed, status: 'parsed' as const, error: null };
           next.displayName = displayNameFor(next, job.createdAt);
           parsedFiles.push(next);
@@ -342,81 +354,89 @@ export class ReimburseImportService {
     let job = this.requireJob(id);
     this.requireOwner(job, actor);
     if (this.isBusy(job)) throw appError('conflict', 'REIMBURSE_ENTRY_LOCKED', '解析完成后才能确认');
-    const pendingItems = [];
     for (const item of request.items) {
       const pair = job.pairs.find(candidate => candidate.id === item.pairId);
       if (!pair) throw appError('not_found', 'REIMBURSE_ENTRY_NOT_FOUND', '未知导入配对');
-      if (pair.status === 'confirmed') {
-        const entry = this.entries.getEntry(pair.confirmedEntryId ?? '');
-        if (!entry || (entry as { creationRequest?: { id?: string } }).creationRequest?.id !== item.clientRequestId) {
-          throw appError('conflict', 'REIMBURSE_REQUEST_CONFLICT', '幂等请求与已确认内容不一致');
-        }
-        continue;
+      if (pair.status === 'confirmed' && pair.confirmClientRequestId !== item.clientRequestId) {
+        throw appError('conflict', 'REIMBURSE_REQUEST_CONFLICT', '幂等请求与已确认内容不一致');
       }
       if (pair.status === 'dismissed') throw appError('conflict', 'REIMBURSE_ENTRY_LOCKED', '已忽略项不可确认');
-      if (item.batchId && !this.entries.getBatch(item.batchId)) throw appError('validation', 'REIMBURSE_BATCH_NOT_FOUND', '未知批次');
-      pendingItems.push({ item, pair });
     }
-    if (!pendingItems.length) return job;
 
-    const evidenceDir = this.evidenceStorage.dir();
-    if (!evidenceDir) throw appError('validation', 'REIMBURSE_EVIDENCE_STORAGE_UNCONFIGURED', '未配置凭证留档目录');
-    const plans: Array<{ item: ConfirmReimburseImportRequest['items'][number]; pair: ReimburseImportPair; evidence: ReimburseEvidence[] }> = [];
-    const written: ReimburseEvidence[] = [];
-    try {
-      for (const { item, pair } of pendingItems) {
-        const files = pair.fileIds.map(fileId => job!.files.find(file => file.id === fileId))
-          .filter((file): file is ReimburseImportFile => !!file && file.status !== 'removed' && file.status !== 'duplicate')
-          .filter(file => file.role === 'invoice' || file.role === 'paymentShot' || file.role === 'inspection');
-        if (files.length > REIMBURSE_EVIDENCE_MAX_PER_ENTRY) throw appError('validation', 'REIMBURSE_EVIDENCE_LIMIT', '单个条目最多挂载 12 份凭证');
-        const evidence: ReimburseEvidence[] = [];
-        for (const file of files) {
-          const content = await this.storage.read(id, file.id, file.ext);
-          const meta: ReimburseEvidence = {
-            id: `revd-${randomUUID()}`, kind: file.role as ReimburseEvidence['kind'], originalName: file.displayName,
-            ext: file.ext, sizeBytes: file.sizeBytes, sha256: file.sha256,
-            uploadedBy: job.memberId, uploadedAt: this.clock.now().toISOString(),
-          };
-          await this.evidenceStorage.write(evidenceDir, meta.id, meta.ext, content);
-          written.push(meta); evidence.push(meta);
-        }
-        plans.push({ item, pair, evidence });
-      }
-      const result = this.unitOfWork.run(actor, () => {
-        let current = this.requireJob(id);
-        const pairs = [...current.pairs];
-        const files = [...current.files];
-        const confirmedEntryIds = [...current.confirmedEntryIds];
-        for (const plan of plans) {
-          const entry = this.entryService.createEntry({
-            ...plan.item.draft, memberId: current.memberId, batchId: plan.item.batchId ?? null,
-            clientRequestId: plan.item.clientRequestId,
-          });
-          this.entries.updateEntry(entry.id, {
-            evidence: plan.evidence,
-            materials: {
-              invoice: plan.evidence.some(item => item.kind === 'invoice'),
-              paymentShot: plan.evidence.some(item => item.kind === 'paymentShot'),
-              inspection: plan.evidence.some(item => item.kind === 'inspection'),
-            },
-          });
-          const pairIndex = pairs.findIndex(pair => pair.id === plan.pair.id);
-          pairs[pairIndex] = { ...pairs[pairIndex], status: 'confirmed', confirmedEntryId: entry.id };
-          const mounted = new Set(plan.evidence.length ? plan.pair.fileIds : []);
-          for (let index = 0; index < files.length; index += 1) {
-            if (mounted.has(files[index].id)) files[index] = { ...files[index], status: 'mounted' };
-          }
-          if (!confirmedEntryIds.includes(entry.id)) confirmedEntryIds.push(entry.id);
-        }
-        const status = pairs.length > 0 && pairs.every(pair => pair.status === 'confirmed' || pair.status === 'dismissed') ? 'closed' as const : 'ready' as const;
-        current = this.jobs.saveJob({ ...current, pairs, files, confirmedEntryIds, status, updatedAt: this.clock.now().toISOString() });
-        return current;
+    const savePair = (pair: ReimburseImportPair): ReimburseImportJob => {
+      const current = this.requireJob(id);
+      return this.jobs.saveJob({
+        ...current,
+        pairs: current.pairs.map(candidate => candidate.id === pair.id ? pair : candidate),
+        updatedAt: this.clock.now().toISOString(),
       });
-      job = result;
-      return result;
-    } catch (error) {
-      await Promise.all(written.map(item => this.evidenceStorage.remove(evidenceDir, item.id).catch(() => {})));
-      throw error;
+    };
+    const writeFailure = () => new ApplicationError('upstream', 'FEISHU_REIMBURSE_WRITE_FAILED',
+      '飞书写入失败，候选与原件已保留，请直接重试；已创建的飞书记录会被复用');
+
+    for (const item of request.items) {
+      let pair = this.requireJob(id).pairs.find(candidate => candidate.id === item.pairId)!;
+      if (pair.status === 'confirmed') continue;
+      const key = `${id}:${pair.id}`;
+      if (this.confirming.has(key)) throw appError('conflict', 'REIMBURSE_ENTRY_LOCKED', '该候选正在写入飞书，请稍后重试');
+      this.confirming.add(key);
+      try {
+        const remote = this.remote;
+        if (!remote) throw writeFailure();
+        pair = savePair({ ...pair, confirmClientRequestId: item.clientRequestId, confirmError: null }).pairs
+          .find(candidate => candidate.id === pair.id)!;
+        const currentJob = this.requireJob(id);
+        const files = pair.fileIds.map(fileId => currentJob.files.find(file => file.id === fileId))
+          .filter((file): file is ReimburseImportFile => Boolean(file && file.status !== 'removed' && file.status !== 'duplicate'))
+          .filter(file => file.role === 'invoice' || file.role === 'paymentShot');
+        if (files.length > REIMBURSE_EVIDENCE_MAX_PER_ENTRY) {
+          throw appError('validation', 'REIMBURSE_EVIDENCE_LIMIT', '单个条目最多挂载 12 份凭证');
+        }
+        const fields = feishuFieldsForImportConfirmation(id, pair, item, files, actor);
+        if (!pair.feishuRecordId) {
+          const recordId = await remote.createReimburseRecord(fields);
+          pair = { ...pair, feishuRecordId: recordId };
+          savePair(pair);
+        }
+        for (const file of files) {
+          if (pair.attachmentTokens[file.id]) continue;
+          const content = await this.storage.read(id, file.id, file.ext);
+          const fileToken = await remote.uploadReimburseAttachment({ name: file.displayName, content });
+          pair = { ...pair, attachmentTokens: { ...pair.attachmentTokens, [file.id]: fileToken } };
+          savePair(pair);
+        }
+        const attachmentFields = {
+          发票附件: pair.invoiceFileIds.flatMap(fileId => pair.attachmentTokens[fileId] ? [{ file_token: pair.attachmentTokens[fileId] }] : []),
+          付款截图: pair.paymentFileIds.flatMap(fileId => pair.attachmentTokens[fileId] ? [{ file_token: pair.attachmentTokens[fileId] }] : []),
+        };
+        const recordId = pair.feishuRecordId!;
+        await remote.updateReimburseRecord(recordId, { ...fields, ...attachmentFields });
+        const saved = await remote.getReimburseRecord(recordId);
+        for (const [field, expected] of Object.entries(attachmentFields)) {
+          const actual = Array.isArray(saved.fields[field]) ? saved.fields[field] as { file_token?: unknown }[] : [];
+          const tokens = actual.map(item => item.file_token);
+          if (expected.some(item => !tokens.includes(item.file_token))) throw writeFailure();
+        }
+        const current = this.requireJob(id);
+        const confirmedIds = current.confirmedEntryIds.includes(recordId)
+          ? current.confirmedEntryIds : [...current.confirmedEntryIds, recordId];
+        const pairs = current.pairs.map(candidate => candidate.id === pair.id
+          ? { ...pair, status: 'confirmed' as const, confirmedEntryId: recordId, confirmError: null } : candidate);
+        const filesAfter = current.files.map(file => pair.fileIds.includes(file.id) ? { ...file, status: 'mounted' as const } : file);
+        const status = pairs.length > 0 && pairs.every(candidate => candidate.status === 'confirmed' || candidate.status === 'dismissed')
+          ? 'closed' as const : 'ready' as const;
+        job = this.jobs.saveJob({ ...current, pairs, files: filesAfter, confirmedEntryIds: confirmedIds, status,
+          updatedAt: this.clock.now().toISOString() });
+      } catch (error) {
+        if (error instanceof ApplicationError && error.kind !== 'upstream') throw error;
+        const current = this.requireJob(id);
+        this.jobs.saveJob({ ...current, status: 'ready', pairs: current.pairs.map(candidate => candidate.id === pair.id
+          ? { ...pair, confirmError: 'FEISHU_REIMBURSE_WRITE_FAILED' } : candidate), updatedAt: this.clock.now().toISOString() });
+        throw writeFailure();
+      } finally {
+        this.confirming.delete(key);
+      }
     }
+    return this.requireJob(id);
   }
 }

@@ -25,6 +25,6 @@ const { startV1Server, withBrowser, login } = require('./lib/v1.cjs');
       await page.getByRole('button', { name: '设置', exact: true }).click();
       assert.equal(await page.locator('.settings-panel').filter({ hasText: 'AI 发票识别' }).count(), 0);
     });
-    console.log('PASS ai-settings: admin-only settings, secret mask, model connection test');
+    console.log('PASS ai-settings: shared settings, secret mask, model connection test');
   } finally { await hub.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -48,7 +48,7 @@ describe('reimburse import job persistence', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('uploads, asynchronously parses, confirms entry plus evidence, and replays idempotently', async () => {
+  it('uploads, asynchronously parses, writes one Feishu record, and replays idempotently', async () => {
     const hub = createTestHub();
     try {
       const cookie = await login(hub.app, 'owner');
@@ -68,14 +68,13 @@ describe('reimburse import job persistence', () => {
       expect(confirmed.json().job.pairs[0].status).toBe('confirmed');
       expect(confirmed.json().job.files.every((file: { status: string }) => file.status === 'mounted')).toBe(true);
       const entryId = confirmed.json().job.confirmedEntryIds[0];
-      const entry = hub.database.db.getRow<any>('reimburse_entries', entryId);
-      expect(entry).toMatchObject({ memberId: memberId(hub, 'owner'), workflowStatus: 'draft', batchId: null, summary: '测试物料', actualItemName: '测试物料' });
-      expect(entry.evidence).toHaveLength(2);
-      expect(entry.evidence.map((item: { kind: string }) => item.kind).sort()).toEqual(['invoice', 'paymentShot']);
+      expect(entryId).toBe('rec-test-1');
+      expect(confirmed.json().job.pairs[0]).toMatchObject({ feishuRecordId: entryId, confirmError: null });
+      expect(hub.database.db.rowCount('reimburse_entries')).toBe(0);
       const replay = await hub.app.inject({ method: 'POST', url: `/api/reimburse/imports/${id}/confirm`, headers: { cookie }, payload: request });
       expect(replay.statusCode).toBe(200);
       expect(replay.json().job.confirmedEntryIds).toEqual([entryId]);
-      expect(hub.database.db.rowCount('reimburse_entries')).toBe(1);
+      expect(hub.database.db.rowCount('reimburse_entries')).toBe(0);
       const duplicateUpload = await upload(hub.app, cookie);
       const duplicateJob = await readyJob(hub.app, cookie, duplicateUpload.json().job.id);
       expect(duplicateJob.files.every((file: { status: string }) => file.status === 'duplicate')).toBe(true);

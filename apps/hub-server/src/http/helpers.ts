@@ -10,6 +10,7 @@ const APPLICATION_ERROR_STATUS = {
   not_found: 404,
   forbidden: 403,
   conflict: 409,
+  upstream: 502,
 } as const;
 
 export function sendApplicationError(error: unknown, reply: FastifyReply): boolean {

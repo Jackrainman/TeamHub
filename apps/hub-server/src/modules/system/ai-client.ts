@@ -4,7 +4,7 @@ import type { AiSettingsRecord } from './ai-settings-repository.js';
 type Fetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 const ExtractedInvoiceSchema = z.object({
   invoiceNo: z.string().default(''),
-  invoiceType: z.literal('unknown').default('unknown'),
+  invoiceType: z.enum(['vatOrdinary', 'vatSpecial', 'railway', 'other', 'unknown']).default('unknown'),
   invoiceDate: z.string().nullable().default(null),
   seller: z.string().nullable().default(null),
   purchaserName: z.string().nullable().default(null),

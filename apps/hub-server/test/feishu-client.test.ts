@@ -65,4 +65,32 @@ describe('Feishu read client', () => {
     const error = await client.getJson('/bitable/v1/example').catch((reason: unknown) => reason);
     expect(String(error)).not.toContain(secret);
   });
+
+  it('uploads a Bitable attachment with its byte size and creates a record', async () => {
+    const calls: { url: string; form?: FormData; payload?: any }[] = [];
+    const fetcher: Fetcher = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/auth/v3/')) return json({ code: 0, tenant_access_token: 'tenant', expire: 7200 });
+      if (url.endsWith('/drive/v1/medias/upload_all')) {
+        const form = init?.body as FormData;
+        calls.push({ url, form });
+        return json({ code: 0, data: { file_token: 'attachment-token' } });
+      }
+      const payload = JSON.parse(String(init?.body));
+      calls.push({ url, payload });
+      return json({ code: 0, data: { record: { record_id: 'rec-created', fields: payload.fields } } });
+    };
+    const bitable = new FeishuBitableClient(new FeishuClient({ appId: 'test-app', appSecret: 'test-secret', fetcher }), 'base-token', 'table-id');
+    const token = await bitable.uploadReimburseAttachment({ name: 'invoice.xml', content: Buffer.from('<Invoice />') });
+    const recordId = await bitable.createReimburseRecord({ 事由: '采购', 发票附件: [{ file_token: token }] });
+    expect(recordId).toBe('rec-created');
+    expect(calls[0].form?.get('parent_type')).toBe('bitable_file');
+    expect(calls[0].form?.get('parent_node')).toBe('base-token');
+    expect(calls[0].form?.get('size')).toBe(String(Buffer.byteLength('<Invoice />')));
+    expect(await (calls[0].form?.get('file') as Blob).text()).toBe('<Invoice />');
+    expect(calls[1]).toMatchObject({
+      url: 'https://open.feishu.cn/open-apis/bitable/v1/apps/base-token/tables/table-id/records',
+      payload: { fields: { 事由: '采购', 发票附件: [{ file_token: 'attachment-token' }] } },
+    });
+  });
 });

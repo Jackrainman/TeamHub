@@ -9,9 +9,9 @@ export const zhExpected = {
   'expected.sidebarState': '当前侧栏状态', 'expected.sidebarStateHint': '随时手动展开或收起，刷新页面后恢复展开。',
   'expected.nav.workbench': '任务', 'expected.nav.calendar': '我的日历', 'expected.nav.schedule': '团队排期', 'expected.nav.reimburse': '报销',
   'expected.reimburseNew': '新建条目', 'expected.reimburseImport': '批量导入', 'expected.reimburseOpen': '查看 / 编辑',
-  'expected.reimburseSelect': '选择条目 {title}', 'expected.selectAll': '选择全部', 'expected.exportSelected': '导出选中 ({count})',
-  'expected.all': '全部', 'expected.reimbursePrivacy': '材料勾选表示本人自证已备；凭证原件只在条目详情内按本人 → 财务权限读取。',
-  'expected.searchTitle': '全局搜索', 'expected.searchHint': '输入关键词，同时检索任务、成员和报销。',
+ 'expected.selectAll': '选择全部', 'expected.exportSelected': '导出选中 ({count})',
+ 'expected.reimbursePrivacy': '材料勾选表示本人自证已备；凭证原件只在条目详情内按本人 → 财务权限读取。',
+  'expected.searchTitle': '全局搜索', 'expected.searchHint': '输入关键词，检索任务和成员。',
   'expected.searchError': '搜索失败，请重试', 'expected.searchLoading': '正在搜索…',
   'expected.search': '搜索', 'expected.searchTask': '任务', 'expected.searchMember': '成员', 'expected.searchReimburse': '报销',
 };
@@ -24,6 +24,6 @@ export const enExpected: Record<keyof typeof zhExpected, string> = {
   'expected.font.normal': 'Standard', 'expected.font.large': 'Large', 'expected.font.xlarge': 'Extra large',
   'expected.sidebarState': 'Sidebar state', 'expected.sidebarStateHint': 'Toggle anytime. The sidebar starts expanded after reload.',
   'expected.nav.workbench': 'Tasks', 'expected.nav.calendar': 'My calendar', 'expected.nav.schedule': 'Team schedule', 'expected.nav.reimburse': 'Expenses',
-  'expected.reimburseNew': 'New entry', 'expected.reimburseImport': 'Batch import', 'expected.reimburseOpen': 'View / edit', 'expected.reimburseSelect': 'Select entry {title}', 'expected.selectAll': 'Select all', 'expected.exportSelected': 'Export selected ({count})', 'expected.all': 'All', 'expected.reimbursePrivacy': 'Checks are self-declarations. Private evidence is only retrieved in entry details for its owner and finance.',
-  'expected.searchTitle': 'Global search', 'expected.searchHint': 'Search tasks, members and expenses.', 'expected.searchError': 'Search failed. Please retry.', 'expected.searchLoading': 'Searching…', 'expected.search': 'Search', 'expected.searchTask': 'Task', 'expected.searchMember': 'Member', 'expected.searchReimburse': 'Expense',
+  'expected.reimburseNew': 'New entry', 'expected.reimburseImport': 'Batch import', 'expected.reimburseOpen': 'View / edit', 'expected.selectAll': 'Select all', 'expected.exportSelected': 'Export selected ({count})', 'expected.reimbursePrivacy': 'Checks are self-declarations. Private evidence is only retrieved in entry details for its owner and finance.',
+  'expected.searchTitle': 'Global search', 'expected.searchHint': 'Search tasks and members.', 'expected.searchError': 'Search failed. Please retry.', 'expected.searchLoading': 'Searching…', 'expected.search': 'Search', 'expected.searchTask': 'Task', 'expected.searchMember': 'Member', 'expected.searchReimburse': 'Expense',
 };

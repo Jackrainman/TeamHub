@@ -34,8 +34,7 @@ vi.mock('./import-parser.js', async (importOriginal) => {
 import { LocalReimburseImportStorage } from './import-file-storage.js';
 import { ReimburseImportService } from './import-service.js';
 import { SqliteReimburseImportRepository } from './import-sqlite-repository.js';
-import type { ReimburseEvidenceStorage, ReimburseRepository } from './repository.js';
-import type { ReimburseService } from './service.js';
+import type { ReimburseRepository } from './repository.js';
 
 const actor: ActorRef = { id: 'member-1', displayName: 'owner', source: 'test' };
 const invoiceXml = (suffix: string) => `<?xml version="1.0"?><Invoice><EIid>12345678901234567890</EIid><IssueTime>2026-11-20</IssueTime><SellerName>测试商店</SellerName><TotalTax-includedAmount>24.50</TotalTax-includedAmount><Item><ItemName>测试物料 ${suffix}</ItemName><Quantity>1</Quantity><Amount>24.50</Amount></Item></Invoice>`;
@@ -49,9 +48,9 @@ describe('reimburse import FIFO queue', () => {
     const jobs = SqliteReimburseImportRepository.fromSharedDb(database.db);
     const entries = { getProfile: () => DEFAULT_REIMBURSE_PROFILE } as ReimburseRepository;
     const service = new ReimburseImportService(
-      jobs, entries, {} as ReimburseService,
-      new LocalReimburseImportStorage(() => path.join(root, 'evidence')), {} as ReimburseEvidenceStorage,
-      { isSuperAdmin: async () => false }, { run: () => { throw new Error('not used'); } },
+      jobs, entries,
+      new LocalReimburseImportStorage(() => path.join(root, 'evidence')),
+      { isSuperAdmin: async () => false },
       new FixedClock(new Date('2026-01-01T00:00:00.000Z')),
     );
     try {

@@ -12,8 +12,9 @@ import { registerAuthGate } from './middleware/auth-gate.js';
 import { fail } from './lib/fail.js';
 import type { V1Database } from './store/v1-database.js';
 import { SqliteApplicationUnitOfWork } from './infrastructure/sqlite-application-unit-of-work.js';
-import { createSystemModule } from './modules/system/index.js';
-import { createReimburseModule } from './modules/reimburse/index.js';
+import { createSystemModule, AiClient, SqliteAiSettingsRepository } from './modules/system/index.js';
+import { createReimburseModule, type ReimburseFeishuRemote } from './modules/reimburse/index.js';
+import { FeishuBitableClient, FeishuClient, loadFeishuCredentials } from './modules/integrations/index.js';
 import { createSearchModule } from './modules/search/index.js';
 import { createFeishuTasksModule } from './application/workflows/feishu-task-module.js';
 import { registerFeishuAuthRoutes, type FeishuAuthOptions } from './identity/feishu-oauth.js';
@@ -32,6 +33,7 @@ export interface BuildHubServerOptions {
   setupControl?: { now?: () => Date; exit?: (code: number) => void; restartDelayMs?: number };
   feishuAuth?: FeishuAuthOptions;
   ai?: { fetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response> };
+  reimburse?: { remote?: ReimburseFeishuRemote };
 }
 export function buildHubServer(options: BuildHubServerOptions): FastifyInstance {
   const settings = options.database.getSettings();
@@ -51,13 +53,39 @@ export function buildHubServer(options: BuildHubServerOptions): FastifyInstance 
   const tasks = createFeishuTasksModule({
     db, clock, directory: system.publicApi, identityMode: settings.identityMode,
   });
+  const aiSettings = new SqliteAiSettingsRepository(db);
+  const aiClient = new AiClient(options.ai?.fetcher);
+  const reimburseAi = {
+    isConfigured: () => {
+      const settings = aiSettings.get();
+      return Boolean(settings.apiKey && settings.model);
+    },
+    extractInvoice: (text: string) => aiClient.extractInvoice(aiSettings.get(), text),
+  };
+  let lazyFeishuReimburse: ReimburseFeishuRemote | undefined;
+  const defaultReimburseRemote = (): ReimburseFeishuRemote => {
+    if (!lazyFeishuReimburse) {
+      const config = loadFeishuCredentials();
+      lazyFeishuReimburse = new FeishuBitableClient(
+        new FeishuClient({ appId: config.appId, appSecret: config.appSecret }),
+        config.appToken, config.reimburseTableId,
+      );
+    }
+    return lazyFeishuReimburse!;
+  };
+  const reimburseRemote: ReimburseFeishuRemote = options.reimburse?.remote ?? {
+    createReimburseRecord: (fields) => defaultReimburseRemote().createReimburseRecord(fields),
+    updateReimburseRecord: (recordId, fields) => defaultReimburseRemote().updateReimburseRecord(recordId, fields),
+    getReimburseRecord: (recordId) => defaultReimburseRemote().getReimburseRecord(recordId),
+    uploadReimburseAttachment: (file) => defaultReimburseRemote().uploadReimburseAttachment(file),
+  };
   const reimburse = createReimburseModule({
     db, clock, admin: system.publicApi, unitOfWork, identityMode: settings.identityMode,
+    ai: reimburseAi, remote: reimburseRemote,
   });
   const search = createSearchModule({
     tasks: tasks.publicApi,
     members: system.publicApi,
-    reimburse: reimburse.publicApi,
   });
 
   app.decorateRequest('identity', null);

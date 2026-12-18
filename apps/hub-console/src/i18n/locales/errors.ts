@@ -19,6 +19,8 @@ export const zhErrors = {
   'apiError.FEISHU_TENANT_FORBIDDEN': '该飞书账号不属于本团队。',
   'apiError.READ_ONLY_GUEST': '未绑定名册的飞书账号只能只读访问。',
   'apiError.AI_CONNECTION_FAILED': '无法连接 AI 中转站，或返回格式不正确。',
+  'apiError.AI_NOT_CONFIGURED': '尚未配置全局 AI，请队长或组长到「设置 → AI 发票识别」完成配置。',
+  'apiError.FEISHU_REIMBURSE_WRITE_FAILED': '飞书写入失败，候选与原件已保留，可直接重试。',
 };
 export const enErrors = {
   'apiError.VALIDATION_FAILED': 'The submitted data did not pass validation. Check the fields and try again.',
@@ -41,4 +43,6 @@ export const enErrors = {
   'apiError.FEISHU_TENANT_FORBIDDEN': 'This Feishu account does not belong to the team.',
   'apiError.READ_ONLY_GUEST': 'Feishu accounts not linked to the roster are read-only.',
   'apiError.AI_CONNECTION_FAILED': 'Cannot connect to the AI relay, or its response format is invalid.',
+  'apiError.AI_NOT_CONFIGURED': 'Global AI is not configured. Ask a project or group lead to open Settings → AI invoice recognition.',
+  'apiError.FEISHU_REIMBURSE_WRITE_FAILED': 'Feishu write failed. Your candidate and originals are preserved; retry when ready.',
 };

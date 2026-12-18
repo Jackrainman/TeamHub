@@ -33,6 +33,7 @@ export interface SystemPublicApi {
   listGroups(): Group[];
   listForSearch(): MemberSearchRow[];
   isSuperAdmin(memberId: string): Promise<boolean>;
+  canConfigureAi(memberId: string): Promise<boolean>;
   displayNames(): Promise<Record<string, string>>;
 }
 
@@ -68,6 +69,8 @@ export function createSystemModule(db: SqliteDatabase): SystemModule {
       groupId: member.groupId,
     })),
     isSuperAdmin: async (memberId) => isSuperAdmin(repository.listMembers(), memberId),
+    canConfigureAi: async (memberId) => repository.listMembers().some((member) =>
+      member.id === memberId && (member.projectManager === true || member.role === 'groupAdmin')),
     displayNames: async () => Object.fromEntries(
       repository.listMembers().map((member) => [member.id, member.displayName]),
     ),
