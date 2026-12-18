@@ -10,22 +10,23 @@ import { createTestHub, login, type TestHub } from './support/build-test-hub-ser
 let hub: TestHub | undefined;
 afterEach(async () => { if (hub) await hub.close(); hub = undefined; });
 describe('v1 schema and settings', () => {
-  it('rejects a v4 file without changing it and does not seed an empty real database', () => {
+  it('rejects a v5 file without changing it and does not seed an empty real database', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v1-schema-'));
     const oldPath = path.join(root, 'old.sqlite');
     const old = new DatabaseSync(oldPath);
-    old.exec('PRAGMA user_version = 4; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    old.exec('PRAGMA user_version = 5; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     old.close();
-    expect(() => openV1Database(oldPath)).toThrow(/unsupported database schema 4/);
+    expect(() => openV1Database(oldPath)).toThrow(/unsupported database schema 5/);
     const check = new DatabaseSync(oldPath, { readOnly: true });
-    expect(Number(check.prepare('PRAGMA user_version').get()!.user_version)).toBe(4);
+    expect(Number(check.prepare('PRAGMA user_version').get()!.user_version)).toBe(5);
     check.close();
     const current = openV1Database(path.join(root, 'current.sqlite'));
     expect(current.getDatabaseState()).toBe('empty');
     expect(current.db.rowCount('groups')).toBe(0);
     expect(current.db.rowCount('members')).toBe(0);
     expect(current.db.rowCount('tasks')).toBe(0);
-    expect(current.db.readUserVersion()).toBe(3);
+    expect(current.db.readUserVersion()).toBe(4);
+    expect(current.db.tableExists('ai_settings')).toBe(true);
     expect(current.db.tableExists('feishu_identity')).toBe(true);
     expect(current.db.tableExists('feishu_auth_state')).toBe(true);
     expect(current.db.tableExists('feishu_task_mirror')).toBe(true);
@@ -47,7 +48,7 @@ describe('v1 schema and settings', () => {
     old.prepare('INSERT INTO tasks (id, data) VALUES (?, ?)').run('task-v1-archive', JSON.stringify({ title: '存档任务' }));
     old.close();
     const migrated = openV1Database(file);
-    expect(migrated.db.readUserVersion()).toBe(3);
+    expect(migrated.db.readUserVersion()).toBe(4);
     expect(migrated.db.getRow('tasks', 'task-v1-archive')).toEqual({ title: '存档任务' });
     expect(migrated.db.tableExists('feishu_task_mirror')).toBe(true);
     expect(migrated.db.prepare('SELECT COUNT(*) AS count FROM sessions').get()).toEqual({ count: 0 });

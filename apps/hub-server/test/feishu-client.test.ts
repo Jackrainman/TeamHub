@@ -49,6 +49,14 @@ describe('Feishu read client', () => {
     expect(visited[1]).toContain('page_token=next-page');
   });
 
+  it('accepts an empty Bitable page with a null items property', async () => {
+    const fetcher: Fetcher = async (input) => String(input).includes('/auth/v3/')
+      ? json({ code: 0, tenant_access_token: 'tenant', expire: 7200 })
+      : json({ code: 0, data: { items: null, has_more: false } });
+    const auth = new FeishuClient({ appId: 'test-app', appSecret: 'test-secret', fetcher });
+    expect(await new FeishuBitableClient(auth, 'base-token', 'table-id').listAllReimburseRecords()).toEqual([]);
+  });
+
   it('does not put credentials or remote response bodies in errors', async () => {
     const secret = 'never-print-this-secret';
     const fetcher = vi.fn<Parameters<Fetcher>, ReturnType<Fetcher>>().mockResolvedValue(json({ code: 999, msg: `bad ${secret}` }, 500));

@@ -81,6 +81,22 @@ export class FeishuClient {
   }
 
   async getJson<T>(path: string): Promise<T> {
+    return this.requestJson<T>(path, { method: 'GET' }, 'FEISHU_READ_FAILED');
+  }
+
+  async postJson<T>(path: string, payload: unknown): Promise<T> {
+    return this.requestJson<T>(path, { method: 'POST', body: JSON.stringify(payload) }, 'FEISHU_WRITE_FAILED');
+  }
+
+  async putJson<T>(path: string, payload: unknown): Promise<T> {
+    return this.requestJson<T>(path, { method: 'PUT', body: JSON.stringify(payload) }, 'FEISHU_WRITE_FAILED');
+  }
+
+  async patchJson<T>(path: string, payload: unknown): Promise<T> {
+    return this.requestJson<T>(path, { method: 'PATCH', body: JSON.stringify(payload) }, 'FEISHU_WRITE_FAILED');
+  }
+
+  private async requestJson<T>(path: string, init: RequestInit, failureCode: string): Promise<T> {
     let unauthorizedRetried = false;
     let forceRefresh = false;
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
@@ -89,7 +105,8 @@ export class FeishuClient {
       let response: Response;
       try {
         response = await this.fetcher(`${this.baseUrl}${path}`, {
-          headers: { authorization: `Bearer ${token}` },
+          ...init,
+          headers: { 'content-type': 'application/json; charset=utf-8', ...init.headers, authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(this.timeoutMs),
         });
       } catch {
@@ -112,14 +129,34 @@ export class FeishuClient {
         await this.sleep(100 * attempt);
         continue;
       }
-      throw new FeishuApiError('FEISHU_READ_FAILED', `Feishu read failed (HTTP ${response.status}, code ${body.code ?? 'unknown'})`);
+      throw new FeishuApiError(failureCode, `Feishu request failed (HTTP ${response.status}, code ${body.code ?? 'unknown'})`);
     }
-    throw new FeishuApiError('FEISHU_READ_FAILED', 'Feishu read failed');
+    throw new FeishuApiError(failureCode, 'Feishu request failed');
+  }
+
+  async downloadMedia(fileToken: string, maxBytes = 20 * 1024 * 1024): Promise<Buffer> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const token = await this.tenantToken(attempt === 1);
+      let response: Response;
+      try {
+        response = await this.fetcher(`${this.baseUrl}/drive/v1/medias/${encodeURIComponent(fileToken)}/download`, {
+          headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch { throw new FeishuApiError('FEISHU_DOWNLOAD_FAILED', 'Feishu attachment download failed'); }
+      if ((response.status === 401 || response.status === 403) && attempt === 0) continue;
+      if (!response.ok) throw new FeishuApiError('FEISHU_DOWNLOAD_FAILED', `Feishu attachment download failed (HTTP ${response.status})`);
+      const length = Number(response.headers.get('content-length') ?? 0);
+      if (length > maxBytes) throw new FeishuApiError('FEISHU_ATTACHMENT_TOO_LARGE', 'Feishu attachment exceeds the size limit');
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length > maxBytes) throw new FeishuApiError('FEISHU_ATTACHMENT_TOO_LARGE', 'Feishu attachment exceeds the size limit');
+      return bytes;
+    }
+    throw new FeishuApiError('FEISHU_DOWNLOAD_FAILED', 'Feishu attachment download failed');
   }
 }
 
 interface BitableRecordPage {
-  items?: FeishuBitableRecord[];
+  items?: FeishuBitableRecord[] | null;
   has_more?: boolean;
   page_token?: string;
 }
@@ -131,7 +168,7 @@ export class FeishuBitableClient {
     private readonly tableId: string,
   ) {}
 
-  async listAllTaskRecords(): Promise<FeishuBitableRecord[]> {
+  async listAllRecords(): Promise<FeishuBitableRecord[]> {
     const records: FeishuBitableRecord[] = [];
     let pageToken: string | undefined;
     do {
@@ -139,15 +176,30 @@ export class FeishuBitableClient {
       if (pageToken) query.set('page_token', pageToken);
       const path = `/bitable/v1/apps/${encodeURIComponent(this.appToken)}/tables/${encodeURIComponent(this.tableId)}/records?${query}`;
       const page = await this.client.getJson<BitableRecordPage>(path);
-      if (!page || !Array.isArray(page.items)) {
+      if (!page || (!Array.isArray(page.items) && !(page.items == null && page.has_more === false))) {
         throw new FeishuApiError('FEISHU_INVALID_PAGE', 'Feishu Bitable page has no record list');
       }
-      records.push(...page.items);
+      records.push(...(page.items ?? []));
       pageToken = page.has_more ? page.page_token : undefined;
       if (page.has_more && !pageToken) {
         throw new FeishuApiError('FEISHU_INVALID_PAGE', 'Feishu Bitable page is missing its next page token');
       }
     } while (pageToken);
     return records;
+  }
+
+  async listAllTaskRecords(): Promise<FeishuBitableRecord[]> { return this.listAllRecords(); }
+  async listAllReimburseRecords(): Promise<FeishuBitableRecord[]> { return this.listAllRecords(); }
+  async getReimburseRecord(recordId: string): Promise<FeishuBitableRecord> {
+    const body = await this.client.getJson<{ record: FeishuBitableRecord }>(this.recordPath(recordId));
+    if (!body.record?.record_id) throw new FeishuApiError('FEISHU_INVALID_RESPONSE', 'Feishu record response is invalid');
+    return body.record;
+  }
+  async updateReimburseRecord(recordId: string, fields: Record<string, unknown>): Promise<void> {
+    await this.client.putJson(this.recordPath(recordId), { fields });
+  }
+  async downloadMedia(fileToken: string): Promise<Buffer> { return this.client.downloadMedia(fileToken); }
+  private recordPath(recordId: string): string {
+    return `/bitable/v1/apps/${encodeURIComponent(this.appToken)}/tables/${encodeURIComponent(this.tableId)}/records/${encodeURIComponent(recordId)}`;
   }
 }

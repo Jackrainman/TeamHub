@@ -59,6 +59,7 @@ async function startV1Server(options = {}) {
       appId: 'cli_test', appSecret: 'test-only-secret', redirectUri: 'http://localhost/api/auth/feishu/callback',
       tenantKey: 'tenant_test', adminOpenIds: ['ou_admin'], fetcher: feishuTestFetcher,
     },
+    ai: options.ai ? { fetcher: async () => Response.json({ data: [{ id: 'model-a' }, { id: 'model-b' }] }) } : undefined,
   });
   const ids = { groupId: settings.listGroups()[0].id };
   for (const name of ['admin', 'owner', 'reviewer', 'newbie']) ids[name] = settings.listMembers().find(member => member.displayName === name).id;

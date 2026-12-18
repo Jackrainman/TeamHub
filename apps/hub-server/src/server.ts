@@ -31,6 +31,7 @@ export interface BuildHubServerOptions {
   cookieSecure?: boolean;
   setupControl?: { now?: () => Date; exit?: (code: number) => void; restartDelayMs?: number };
   feishuAuth?: FeishuAuthOptions;
+  ai?: { fetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response> };
 }
 export function buildHubServer(options: BuildHubServerOptions): FastifyInstance {
   const settings = options.database.getSettings();
@@ -83,6 +84,7 @@ export function buildHubServer(options: BuildHubServerOptions): FastifyInstance 
     sessions,
     trustProxy: options.trustProxy ?? false,
     cookieSecure: options.cookieSecure,
+    aiFetcher: options.ai?.fetcher,
     setupControl: options.setupControl ? { database: options.database, ...options.setupControl } : undefined,
   });
   if (sessions && options.feishuAuth) {

@@ -1,9 +1,20 @@
-import { useQueryClient } from '@tanstack/react-query';
-import type { MemberPublic, MemberRole, RosterImportRow, RosterPreviewResponse } from '@teamhub/hub-contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AiSettingsRequest, AiSettingsResponse, MemberPublic, MemberRole, RosterImportRow, RosterPreviewResponse } from '@teamhub/hub-contracts';
 import type { HubApiClient } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { useHubMutation } from '../../hooks/useHubMutation';
 
+export function useAiSettings(client: HubApiClient) {
+  return useQuery({ queryKey: queryKeys.aiSettings(), queryFn: () => client.getAiSettings() });
+}
+export function useAiSettingsActions(client: HubApiClient, onSaved: () => void) {
+  const queryClient = useQueryClient();
+  const saveMutation = useHubMutation({ meta: { silent: true }, invalidateKeys: [],
+    mutationFn: (input: AiSettingsRequest) => client.updateAiSettings(input),
+    onSuccess: (data: AiSettingsResponse) => { queryClient.setQueryData(queryKeys.aiSettings(), data); onSaved(); } });
+  const testMutation = useHubMutation({ meta: { silent: true }, invalidateKeys: [], mutationFn: () => client.testAiConnection() });
+  return { saveMutation, testMutation };
+}
 export function useRosterPreviewMutation(client: HubApiClient, onSuccess: (data: RosterPreviewResponse) => void) {
   return useHubMutation({ meta: { silent: true }, invalidateKeys: [],
     mutationFn: (file: File) => client.previewRoster(file), onSuccess });

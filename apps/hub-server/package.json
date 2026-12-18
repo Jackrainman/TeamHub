@@ -1,7 +1,7 @@
 {
   "name": "@teamhub/hub-server",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Team Hub backend shell: health, system status, and mock adapter registry",
   "type": "module",
   "main": "dist/main.js",
@@ -26,6 +26,7 @@
     "test:local": "vitest run",
     "test:watch": "vitest",
     "verify:local": "npm run typecheck:local && npm run test:local && npm run build:local",
+    "sync:reimburse:local": "node dist/worker.js --once=reimburse",
     "verify:all": "npm run build:contracts && npm run typecheck:local && npm run test:local && npm run build:local"
   },
   "engines": {

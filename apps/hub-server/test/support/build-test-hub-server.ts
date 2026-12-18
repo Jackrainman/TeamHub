@@ -34,7 +34,7 @@ function feishuTestFetcher(input: string | URL | Request, init?: RequestInit): P
   return Promise.resolve(new Response('not found', { status: 404 }));
 }
 
-export function createTestHub(now = '2026-11-17T04:00:00.000Z'): TestHub {
+export function createTestHub(now = '2026-11-17T04:00:00.000Z', options: { aiFetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response> } = {}): TestHub {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v1-server-'));
   const database = openV1Database(path.join(root, 'teamhub.sqlite'));
   database.initialize({ dataMode: 'real', identityMode: 'identity' }, new Date(now));
@@ -70,6 +70,7 @@ export function createTestHub(now = '2026-11-17T04:00:00.000Z'): TestHub {
       redirectUri: 'http://localhost/api/auth/feishu/callback', tenantKey: 'tenant_test',
       adminOpenIds: ['ou_admin'], fetcher: feishuTestFetcher,
     },
+    ai: options.aiFetcher ? { fetcher: options.aiFetcher } : undefined,
   });
   return {
     app, database, system, root,

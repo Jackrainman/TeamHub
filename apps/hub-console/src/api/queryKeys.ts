@@ -21,5 +21,6 @@ export const queryKeys = {
   },
   systemStatus: (source: string) => ['system-status', source] as const,
   setupState: () => ['setup-state'] as const,
+  aiSettings: () => ['ai-settings'] as const,
   session: () => ['session'] as const,
 } as const;

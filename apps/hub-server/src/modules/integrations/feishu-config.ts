@@ -5,6 +5,7 @@ import path from 'node:path';
 export interface FeishuPublicConfig {
   appToken: string;
   tableId: string;
+  reimburseTableId: string;
   tenantOrigin: string;
 }
 
@@ -12,6 +13,7 @@ export function loadFeishuPublicConfig(env: NodeJS.ProcessEnv = process.env): Fe
   return {
     appToken: env.FEISHU_BASE_APP_TOKEN ?? 'HtUjbLyuea1EOnsaV3FcqtIonGg',
     tableId: env.FEISHU_TASK_TABLE_ID ?? 'tblfutjbhk8JNOnI',
+    reimburseTableId: env.FEISHU_REIMBURSE_TABLE_ID ?? 'tblvDbu8dzbJsInn',
     tenantOrigin: env.FEISHU_TENANT_ORIGIN ?? 'https://rcnv8g1rd5nr.feishu.cn',
   };
 }

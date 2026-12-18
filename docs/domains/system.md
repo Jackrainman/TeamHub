@@ -18,7 +18,8 @@ System 管首启动、部署模式、会话、成员、组织树、项目管理�
 - 首启动可选择演示/真实与匿名/身份，写入配置后以 exit code 42 请求包装脚本重启。
 - 身份模式只提供飞书 OAuth 扫码登录；成员权限来自 `feishu_identity` 的 open_id↔memberId 显式映射、项目管理旗标和组长角色。未映射账号建立只读访客会话，不自动建 member，匿名模式仍使用共享写门。
 - 会话与业务仓储共用统一 SQLite，服务重启后仍有效（D-096）。会话与 cookie 有效期 30 天，请求命中且剩余不足 15 天时续至当前时间后 30 天并重发 cookie；过期会话不复活。
-- 当前统一 schema 为 v3：在 v2 镜像表之外新增 `feishu_identity` 与 `feishu_auth_state`。旧业务表不删除；v1/v2 可原地升级，更高未知版本拒绝打开。升级到 v3 时清空旧 PIN 会话，确保一步切换后只能重新走飞书登录。
+- 当前统一 schema 为 v4：v3 增加飞书身份映射，v4 增加独立 `ai_settings`。旧业务表不删除；v1/v2/v3 可原地升级，更高未知版本拒绝打开。升级到 v3 时清空旧 PIN 会话，确保一步切换后只能重新走飞书登录；升级 v4 不重复清正常 OAuth 会话。
+- AI 配置只走管理员 `/api/system/ai-settings` 与 `/test`。独立表保存 base_url/model/api_key；公开响应只有掩码，`app_settings` 和 `setup/state` 不包含 AI 配置。默认中转站 `http://127.0.0.1:3001`，连接测试由服务端请求 `/v1/models`。
 - 登出撤销当前 token；`GET /api/session` 保留未登录时 `200 + session:null` 的探测契约，受保护业务接口返回 401。只读访客可登出，其余写请求统一 403 `READ_ONLY_GUEST`。
 - OAuth start/callback 为预登录公开 GET。state 为 32 字节随机值、5 分钟有效、一次性消费，并绑定预登录 cookie 与站内 returnTo；服务端用 v3 token 和 user_info 获取 open_id/name/avatar/tenant_key，不申请部门、日历或 offline scope。
 - 租户可用 `FEISHU_TENANT_KEY` 固定，缺省时以首次成功回调记录。`FEISHU_ADMIN_OPEN_IDS` 可把指定 open_id 绑定到名册中唯一的项目管理成员，作为首登初始化；普通未绑定用户不会被提升为管理员。

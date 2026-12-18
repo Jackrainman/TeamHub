@@ -1,5 +1,20 @@
 export const zhSettings = {
   'settings.section.language': '界面语言',
+  'settings.ai.title': 'AI 发票识别',
+  'settings.ai.desc': '供飞书报销 OCR worker 调用的 OpenAI 兼容中转站。密钥只存服务端独立配置，不进入应用设置或 setup/state。',
+  'settings.ai.baseUrl': 'Base URL',
+  'settings.ai.model': '模型',
+  'settings.ai.apiKey': 'API Key',
+  'settings.ai.apiKeyPlaceholder': '输入 API Key',
+  'settings.ai.keyHint': '留空表示保留现有密钥；响应只显示掩码。默认中转站为本机 127.0.0.1:3001。',
+  'settings.ai.save': '保存 AI 配置',
+  'settings.ai.saving': '保存中…',
+  'settings.ai.saved': 'AI 配置已保存。',
+  'settings.ai.saveFailed': '保存 AI 配置失败：{detail}',
+  'settings.ai.test': '测试连接',
+  'settings.ai.testing': '测试中…',
+  'settings.ai.testSuccess': '连接成功，可用模型：{models}',
+  'settings.ai.testFailed': '连接失败：{detail}',
 
   'settings.section.identity': '身份',
 
@@ -106,6 +121,21 @@ export const zhSettings = {
 
 export const enSettings = {
   'settings.section.language': 'Language',
+  'settings.ai.title': 'AI invoice recognition',
+  'settings.ai.desc': 'OpenAI-compatible relay for the Feishu reimbursement OCR worker. Keys live in a separate server-side table, never app settings or setup/state.',
+  'settings.ai.baseUrl': 'Base URL',
+  'settings.ai.model': 'Model',
+  'settings.ai.apiKey': 'API Key',
+  'settings.ai.apiKeyPlaceholder': 'Enter API key',
+  'settings.ai.keyHint': 'Leave blank to keep the existing key. Responses contain only a mask. Default relay: 127.0.0.1:3001.',
+  'settings.ai.save': 'Save AI settings',
+  'settings.ai.saving': 'Saving…',
+  'settings.ai.saved': 'AI settings saved.',
+  'settings.ai.saveFailed': 'Could not save AI settings: {detail}',
+  'settings.ai.test': 'Test connection',
+  'settings.ai.testing': 'Testing…',
+  'settings.ai.testSuccess': 'Connected. Available models: {models}',
+  'settings.ai.testFailed': 'Connection failed: {detail}',
 
   'settings.section.identity': 'Identity',
 

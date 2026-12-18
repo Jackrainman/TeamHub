@@ -18,6 +18,7 @@ export const zhErrors = {
   'apiError.FEISHU_OAUTH_FAILED': '飞书登录失败，请稍后重试。',
   'apiError.FEISHU_TENANT_FORBIDDEN': '该飞书账号不属于本团队。',
   'apiError.READ_ONLY_GUEST': '未绑定名册的飞书账号只能只读访问。',
+  'apiError.AI_CONNECTION_FAILED': '无法连接 AI 中转站，或返回格式不正确。',
 };
 export const enErrors = {
   'apiError.VALIDATION_FAILED': 'The submitted data did not pass validation. Check the fields and try again.',
@@ -39,4 +40,5 @@ export const enErrors = {
   'apiError.FEISHU_OAUTH_FAILED': 'Feishu login failed. Please retry later.',
   'apiError.FEISHU_TENANT_FORBIDDEN': 'This Feishu account does not belong to the team.',
   'apiError.READ_ONLY_GUEST': 'Feishu accounts not linked to the roster are read-only.',
+  'apiError.AI_CONNECTION_FAILED': 'Cannot connect to the AI relay, or its response format is invalid.',
 };

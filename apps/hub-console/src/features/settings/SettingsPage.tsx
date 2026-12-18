@@ -9,6 +9,7 @@ import { IdentitySection } from './IdentitySection';
 import { GroupsSection } from './GroupsSection';
 import { MembersPermissionsSection } from './MembersSection';
 import { ExportSection } from './MiscSections';
+import { AiSettingsSection } from './AiSettingsSection';
 
 export function SettingsPage({ client, source, identity }: {
   client: HubApiClient;
@@ -27,6 +28,7 @@ export function SettingsPage({ client, source, identity }: {
     <StylePreviewSection />
     <GroupsSection client={client} source={source} identity={identity} />
     <MembersPermissionsSection client={client} source={source} identity={identity} />
+    {(identity.mode === 'anonymous' || identity.session?.role === 'groupAdmin' || identity.session?.projectManager) ? <AiSettingsSection client={client} /> : null}
     <ExportSection />
   </div>;
 }
