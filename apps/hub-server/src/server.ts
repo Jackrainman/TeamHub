@@ -16,6 +16,7 @@ import { createSystemModule } from './modules/system/index.js';
 import { createReimburseModule } from './modules/reimburse/index.js';
 import { createSearchModule } from './modules/search/index.js';
 import { createFeishuTasksModule } from './application/workflows/feishu-task-module.js';
+import { registerFeishuAuthRoutes, type FeishuAuthOptions } from './identity/feishu-oauth.js';
 
 declare module 'fastify' {
   interface FastifyRequest { identity: SessionIdentity | null }
@@ -29,6 +30,7 @@ export interface BuildHubServerOptions {
   trustProxy?: boolean | string;
   cookieSecure?: boolean;
   setupControl?: { now?: () => Date; exit?: (code: number) => void; restartDelayMs?: number };
+  feishuAuth?: FeishuAuthOptions;
 }
 export function buildHubServer(options: BuildHubServerOptions): FastifyInstance {
   const settings = options.database.getSettings();
@@ -67,17 +69,11 @@ export function buildHubServer(options: BuildHubServerOptions): FastifyInstance 
       }
     });
   }
-  registerAuthGate(app, {
-    identityMode: settings.identityMode,
-    trustProxy: options.trustProxy ?? false,
-    sessions,
-    memberHasPin: async (memberId) => system.publicApi.memberHasPin(memberId),
-  });
+  registerAuthGate(app, { identityMode: settings.identityMode });
   registerWriteGate(app, {
     writeToken: options.writeToken,
     rateLimit: options.writeRateLimit ?? { max: 120, windowMs: 60_000 },
     identityMode: settings.identityMode,
-    trustProxy: options.trustProxy ?? false,
   });
   void app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } });
   system.registerRoutes(app, {
@@ -89,6 +85,11 @@ export function buildHubServer(options: BuildHubServerOptions): FastifyInstance 
     cookieSecure: options.cookieSecure,
     setupControl: options.setupControl ? { database: options.database, ...options.setupControl } : undefined,
   });
+  if (sessions && options.feishuAuth) {
+    registerFeishuAuthRoutes(app, {
+      options: options.feishuAuth, sessions, db, cookieSecure: options.cookieSecure,
+    });
+  }
   tasks.registerRoutes(app);
   reimburse.registerRoutes(app);
   search.registerRoutes(app);

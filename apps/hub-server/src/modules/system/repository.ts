@@ -16,10 +16,5 @@ export interface SettingsRepository {
   deleteGroup(id: string, tasks: SystemTasksPort): GroupResult;
   setMemberRole(id: string, role: MemberRole): Member | undefined;
   setProjectManager(id: string, value: boolean): MemberResult;
-  setMemberPin(id: string, pinHash: string | null): Member | undefined;
   importRoster(rows: readonly RosterImportRow[]): RosterImportOutcome;
-  bootstrapAdministrator(input: {
-    displayName: string; groupName?: string; asGroupLead?: boolean; grade?: Member['grade'];
-    pinHash: string; currentMemberId?: string;
-  }): Member;
 }

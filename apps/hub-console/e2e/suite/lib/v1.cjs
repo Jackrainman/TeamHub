@@ -6,8 +6,21 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../../../..');
-const PASSWORDS = { admin: 'e2e-admin-password', owner: 'e2e-owner-password', reviewer: 'e2e-reviewer-password' };
 async function load(relative) { return import(pathToFileURL(path.join(ROOT, relative)).href); }
+function feishuTestFetcher(input, init) {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url === 'https://accounts.feishu.cn/oauth/v3/token') {
+    const code = new URLSearchParams(String(init?.body)).get('code') ?? '';
+    return Promise.resolve(Response.json({ access_token: `uat_${code}`, token_type: 'Bearer' }));
+  }
+  if (url === 'https://open.feishu.cn/open-apis/authen/v1/user_info') {
+    const username = init.headers.authorization.replace('Bearer uat_', '');
+    return Promise.resolve(Response.json({ data: {
+      open_id: `ou_${username}`, name: username, avatar_url: 'https://example.invalid/avatar.png', tenant_key: 'tenant_test',
+    } }));
+  }
+  return Promise.resolve(new Response('not found', { status: 404 }));
+}
 async function startV1Server(options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v1-e2e-'));
   const databasePath = path.join(root, 'teamhub.sqlite');
@@ -15,7 +28,6 @@ async function startV1Server(options = {}) {
   const { openV1Database } = await load('apps/hub-server/dist/store/v1-database.js');
   const { GroupSchema, MemberSchema } = await load('apps/hub-contracts/dist/index.js');
   const { createSystemModule } = await load('apps/hub-server/dist/modules/system/public.js');
-  const { hashPin } = await load('apps/hub-server/dist/identity/pin.js');
   const { buildHubServer } = await load('apps/hub-server/dist/server.js');
   const database = openV1Database(databasePath);
   database.initialize({ dataMode: 'real', identityMode: 'identity' }, new Date('2026-11-17T04:00:00.000Z'));
@@ -26,28 +38,44 @@ async function startV1Server(options = {}) {
     { id: 'member-v1-3', displayName: 'newbie', grade: 'freshman', projectManager: false },
     { id: 'member-v1-4', displayName: 'admin', grade: 'senior', projectManager: true },
   ].map(member => MemberSchema.parse({
-    ...member,
-    role: 'member',
-    groupId: group.id,
-    updatedAt: '2026-11-17T04:00:00.000Z',
-    ...(member.displayName === 'newbie' ? {} : { pinHash: hashPin(PASSWORDS[member.displayName]) }),
+    ...member, role: 'member', groupId: group.id, updatedAt: '2026-11-17T04:00:00.000Z',
   }));
   database.db.tx(() => {
     database.db.insertRow('groups', group.id, group);
-    for (const member of members) database.db.insertRow('members', member.id, member);
+    for (const member of members) {
+      database.db.insertRow('members', member.id, member);
+      database.db.insertRow('feishu_identity', `cli_test:ou_${member.displayName}`, {
+        appId: 'cli_test', tenantKey: 'tenant_test', openId: `ou_${member.displayName}`,
+        memberId: member.id, displayName: member.displayName, linkedAt: '2026-11-17T04:00:00.000Z',
+      });
+    }
   });
   const settings = createSystemModule(database.db).publicApi;
   const previousEvidence = process.env.TEAMHUB_EVIDENCE_FILES_DIR;
   process.env.TEAMHUB_EVIDENCE_FILES_DIR = evidenceDir;
-  const app = buildHubServer({ database, consoleDistDir: path.join(ROOT, 'apps/hub-console/dist') });
+  const app = buildHubServer({
+    database, consoleDistDir: path.join(ROOT, 'apps/hub-console/dist'),
+    feishuAuth: {
+      appId: 'cli_test', appSecret: 'test-only-secret', redirectUri: 'http://localhost/api/auth/feishu/callback',
+      tenantKey: 'tenant_test', adminOpenIds: ['ou_admin'], fetcher: feishuTestFetcher,
+    },
+  });
   const ids = { groupId: settings.listGroups()[0].id };
   for (const name of ['admin', 'owner', 'reviewer', 'newbie']) ids[name] = settings.listMembers().find(member => member.displayName === name).id;
+  async function sessionCookie(username) {
+    const start = await app.inject({ method: 'GET', url: '/api/auth/feishu/start?returnTo=%2F' });
+    assert.equal(start.statusCode, 302, start.body);
+    const state = new URL(start.headers.location).searchParams.get('state');
+    const startCookies = Array.isArray(start.headers['set-cookie']) ? start.headers['set-cookie'] : [start.headers['set-cookie']];
+    const oauthCookie = startCookies.find(cookie => cookie.startsWith('teamhub_oauth=')).split(';')[0];
+    const login = await app.inject({ method: 'GET', url: `/api/auth/feishu/callback?code=${username}&state=${state}`, headers: { cookie: oauthCookie } });
+    assert.equal(login.statusCode, 302, login.body);
+    const cookies = Array.isArray(login.headers['set-cookie']) ? login.headers['set-cookie'] : [login.headers['set-cookie']];
+    return cookies.find(cookie => cookie.startsWith('teamhub_session=')).split(';')[0];
+  }
   async function api(username, method, url, payload) {
-    const login = await app.inject({ method: 'POST', url: '/api/session', payload: { username, pin: PASSWORDS[username] } });
-    assert.equal(login.statusCode, 200, login.body);
-    const cookie = login.headers['set-cookie'].split(';')[0];
-    const response = await app.inject({ method, url, headers: { cookie }, ...(payload === undefined ? {} : { payload }) });
-    return response;
+    const cookie = await sessionCookie(username);
+    return app.inject({ method, url, headers: { cookie }, ...(payload === undefined ? {} : { payload }) });
   }
   if (options.tasks) {
     const now = new Date();
@@ -81,7 +109,7 @@ async function startV1Server(options = {}) {
     await source.syncTasks();
   }
   const baseUrl = await app.listen({ host: '127.0.0.1', port: 0 });
-  return { app, database, root, baseUrl, evidenceDir, ids, passwords: PASSWORDS, api,
+  return { app, database, root, baseUrl, evidenceDir, ids, api, sessionCookie,
     async close() {
       await app.close();
       database.close();
@@ -105,11 +133,11 @@ async function withBrowser(run) {
   }
   finally { await browser.close(); }
 }
-async function login(page, hub, username = 'owner', password = PASSWORDS[username]) {
+async function login(page, hub, username = 'owner') {
+  const cookie = await hub.sessionCookie(username);
+  const [name, value] = cookie.split('=');
+  await page.context().addCookies([{ name, value, url: hub.baseUrl, httpOnly: true, sameSite: 'Lax' }]);
   await page.goto(hub.baseUrl);
-  await page.locator('.auth-gate__username').fill(username);
-  await page.locator('.auth-gate__pin').fill(password ?? '');
-  await page.locator('.auth-gate__card button[type="submit"]').click();
   await page.locator('.console-shell').waitFor();
 }
 async function navigate(page, label) {
@@ -122,4 +150,4 @@ async function assertNoOverflow(page) {
   assert.ok(dimensions.document <= dimensions.viewport, JSON.stringify(dimensions));
   assert.ok(dimensions.main <= dimensions.viewport, JSON.stringify(dimensions));
 }
-module.exports = { startV1Server, withBrowser, login, navigate, assertNoOverflow, PASSWORDS };
+module.exports = { startV1Server, withBrowser, login, navigate, assertNoOverflow };

@@ -1,19 +1,18 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
-  buildCsv, buildRosterTemplateCsv, ClearPinResponseSchema, CreateGroupRequestSchema, decodeRosterBytes,
-  GroupResponseSchema, GroupsResponseSchema, HealthResponseSchema, lookupMemberByDisplayName, MemberPublicSchema,
+  buildCsv, buildRosterTemplateCsv, CreateGroupRequestSchema, decodeRosterBytes,
+  GroupResponseSchema, GroupsResponseSchema, HealthResponseSchema,
   MembersResponseSchema, parseRosterCsv, RenameGroupRequestSchema, RosterImportRowsRequestSchema,
-  RosterPreviewResponseSchema, SessionRequestSchema, SessionResponseSchema,
+  RosterPreviewResponseSchema, SessionResponseSchema,
   SetMemberRoleRequestSchema, SetMemberRoleResponseSchema,
-  SetPinRequestSchema, SetPinResponseSchema, SetProjectManagerRequestSchema, SetProjectManagerResponseSchema,
-  SetupConfigRequestSchema, SetupStateResponseSchema, SetupSuperAdminRequestSchema, SetupSuperAdminResponseSchema,
+  SetProjectManagerRequestSchema, SetProjectManagerResponseSchema,
+  SetupConfigRequestSchema, SetupStateResponseSchema,
   SystemStatusResponseSchema,
 } from '@teamhub/hub-contracts';
-import type { AppSettings, IdentityMode, SessionIdentity } from '@teamhub/hub-contracts';
-import { hashPin, verifyPin } from '../../identity/pin.js';
+import type { AppSettings, IdentityMode } from '@teamhub/hub-contracts';
 import type { SessionManager } from '../../identity/session-store.js';
 import {
-  buildSessionCookie, clearSessionCookie, isLoopbackOperator, parseBody, readCsvUpload, readSessionCookie,
+  clearSessionCookie, parseBody, readCsvUpload, readSessionCookie,
 } from '../../http/helpers.js';
 import { fail } from '../../lib/fail.js';
 import { isSuperAdmin } from '../../authz.js';
@@ -130,59 +129,6 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     });
     return SetProjectManagerResponseSchema.parse({ member: result.member });
   });
-  app.put('/api/members/:id/pin', async (request, reply) => {
-    if (identityMode !== 'identity') return fail(reply, 'NOT_FOUND', { status: 404, detail: '身份模式未启用' });
-    const input = parseBody(SetPinRequestSchema, request, reply);
-    if (!input) return;
-    const { id } = request.params as { id: string };
-    if (request.identity?.memberId !== id && !isLoopbackOperator(request, deps.trustProxy)) {
-      return fail(reply, 'FORBIDDEN', { status: 403, detail: '只能设置本人 PIN' });
-    }
-    const member = repository.setMemberPin(id, hashPin(input.pin));
-    if (!member) return fail(reply, 'NOT_FOUND', { status: 404, detail: 'member not found' });
-    sessions?.clearPinUpgrade(id);
-    return SetPinResponseSchema.parse({ member: MemberPublicSchema.parse(member) });
-  });
-  app.delete('/api/members/:id/pin', async (request, reply) => {
-    if (identityMode !== 'identity') return fail(reply, 'NOT_FOUND', { status: 404, detail: '身份模式未启用' });
-    if (!isLoopbackOperator(request, deps.trustProxy) && !admin(request)) {
-      return fail(reply, 'FORBIDDEN', { status: 403, detail: '该操作需管理员权限' });
-    }
-    const { id } = request.params as { id: string };
-    const member = repository.setMemberPin(id, null);
-    return member ? ClearPinResponseSchema.parse({ member }) : fail(reply, 'NOT_FOUND', { status: 404, detail: 'member not found' });
-  });
-
-  app.post('/api/setup/super-admin', async (request, reply) => {
-    if (identityMode !== 'identity') return fail(reply, 'NOT_FOUND', { status: 404, detail: '身份模式未启用' });
-    const input = parseBody(SetupSuperAdminRequestSchema, request, reply);
-    if (!input) return;
-    if (repository.listMembers().some((member) => member.projectManager)) {
-      return fail(reply, 'CONFLICT', { status: 409, detail: '已存在管理员' });
-    }
-    const displayName = input.displayName ?? request.identity?.displayName;
-    if (!displayName) return fail(reply, 'UNAUTHENTICATED', { status: 401, detail: 'login required' });
-    let member;
-    try {
-      member = repository.bootstrapAdministrator({
-        displayName, groupName: input.groupName, asGroupLead: input.asGroupLead,
-        grade: input.grade, pinHash: hashPin(input.pin), currentMemberId: input.displayName ? undefined : request.identity?.memberId,
-      });
-    } catch (error) {
-      return fail(reply, 'VALIDATION_FAILED', { status: 400, detail: (error as Error).message });
-    }
-    if (sessions) {
-      const identity: SessionIdentity = {
-        memberId: member.id, displayName: member.displayName, groupId: member.groupId,
-        role: member.role, projectManager: true,
-      };
-      const token = sessions.create(identity);
-      reply.removeHeader('set-cookie');
-      void reply.header('set-cookie', buildSessionCookie(token, { secure: deps.cookieSecure }));
-    }
-    return SetupSuperAdminResponseSchema.parse({ member: MemberPublicSchema.parse(member) });
-  });
-
   app.get('/api/roster/template', async (_request, reply) => {
     void reply.type('text/csv; charset=utf-8');
     return buildRosterTemplateCsv();
@@ -221,31 +167,7 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     ]));
   });
 
-  app.get('/api/session', async (request) => {
-    const token = readSessionCookie(request);
-    const member = request.identity ? repository.getMember(request.identity.memberId) : undefined;
-    return SessionResponseSchema.parse({ mode: identityMode, session: request.identity,
-      mustSetPin: request.identity ? !member?.pinHash || Boolean(token && sessions?.isPinUpgradeRequired(token)) : undefined });
-  });
-  app.post('/api/session', async (request, reply) => {
-    if (identityMode !== 'identity' || !sessions) return fail(reply, 'NOT_FOUND', { status: 404, detail: '身份模式未启用' });
-    const input = parseBody(SessionRequestSchema, request, reply);
-    if (!input) return;
-    const lookup = lookupMemberByDisplayName(repository.listMembers(), input.username);
-    if (lookup.kind === 'duplicate') return fail(reply, 'CONFLICT', { status: 409, detail: '姓名重名，需先修复名册' });
-    const member = lookup.kind === 'ok' ? lookup.member : undefined;
-    const valid = member ? member.pinHash ? input.pin !== undefined && verifyPin(input.pin, member.pinHash) : true : false;
-    if (!valid || !member) return fail(reply, 'UNAUTHENTICATED', { status: 401, detail: '登录失败' });
-    const identity: SessionIdentity = {
-      memberId: member.id, displayName: member.displayName, groupId: member.groupId,
-      role: member.role, projectManager: member.projectManager,
-    };
-    const upgrade = Boolean(member.pinHash && input.pin !== undefined && input.pin.length < 8);
-    const token = sessions.create(identity, { pinUpgradeRequired: upgrade });
-    reply.removeHeader('set-cookie');
-    void reply.header('set-cookie', buildSessionCookie(token, { secure: deps.cookieSecure }));
-    return SessionResponseSchema.parse({ mode: 'identity', session: identity, mustSetPin: !member.pinHash || upgrade });
-  });
+  app.get('/api/session', async (request) => SessionResponseSchema.parse({ mode: identityMode, session: request.identity }));
   app.delete('/api/session', async (request, reply) => {
     if (identityMode !== 'identity' || !sessions) return fail(reply, 'NOT_FOUND', { status: 404, detail: '身份模式未启用' });
     const token = readSessionCookie(request);

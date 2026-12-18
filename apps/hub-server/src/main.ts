@@ -2,6 +2,7 @@ import { buildSetupServer } from './build-setup-server.js';
 import { RealClock } from './clock.js';
 import { buildHubServer } from './server.js';
 import { openV1Database } from './store/v1-database.js';
+import { loadFeishuAuthOptions } from './identity/feishu-oauth-config.js';
 
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 4177;
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
     clock: new RealClock(), writeToken: process.env.TEAMHUB_WRITE_TOKEN,
     trustProxy: process.env.TEAMHUB_TRUST_PROXY === 'true',
     cookieSecure: process.env.TEAMHUB_COOKIE_SECURE === 'true',
+    feishuAuth: database.getSettings()?.identityMode === 'identity' ? loadFeishuAuthOptions() : undefined,
   });
   app.addHook('onClose', async () => database.close());
   let shutdownStarted = false;

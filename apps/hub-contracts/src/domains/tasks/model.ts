@@ -25,10 +25,9 @@ export const MemberSchema = z.object({
   grade: MemberGradeSchema,
   groupId: z.string().min(1),
   updatedAt: isoDateTimeSchema,
-  pinHash: z.string().min(1).optional(),
   projectManager: z.boolean().optional(),
 });
-export const MemberPublicSchema = MemberSchema.omit({ pinHash: true });
+export const MemberPublicSchema = MemberSchema;
 export type Member = z.infer<typeof MemberSchema>;
 export type MemberPublic = z.infer<typeof MemberPublicSchema>;
 export type MemberRole = z.infer<typeof MemberRoleSchema>;

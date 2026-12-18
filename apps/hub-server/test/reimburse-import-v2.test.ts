@@ -5,7 +5,7 @@ import FormData from 'form-data';
 import { describe, expect, it, vi } from 'vitest';
 import { ReimburseImportJobSchema } from '@teamhub/hub-contracts';
 import { openV1Database } from '../src/store/v1-database.js';
-import { createTestHub, login, memberId, TEST_PASSWORDS } from './support/build-test-hub-server.js';
+import { createTestHub, login, memberId } from './support/build-test-hub-server.js';
 
 const invoiceXml = `<?xml version="1.0"?><Invoice><EIid>12345678901234567890</EIid><IssueTime>2026-11-20</IssueTime><SellerName>测试商店</SellerName><TotalTax-includedAmount>24.50</TotalTax-includedAmount><Item><ItemName>测试物料</ItemName><Quantity>1</Quantity><Amount>24.50</Amount></Item></Invoice>`;
 const paymentXml = (transaction: string) => `支付成功\n交易金额：￥24.50\n交易单号：${transaction}`;
@@ -51,7 +51,7 @@ describe('reimburse import job persistence', () => {
   it('uploads, asynchronously parses, confirms entry plus evidence, and replays idempotently', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const uploaded = await upload(hub.app, cookie);
       expect(uploaded.statusCode).toBe(202);
       expect(uploaded.json().job).toMatchObject({ memberId: memberId(hub, 'owner'), status: 'queued', queuePosition: 1 });
@@ -87,7 +87,7 @@ describe('reimburse import job persistence', () => {
   it('stores a concise diagnostic category without exposing stacks or file contents', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const form = new FormData();
       form.append('files', Buffer.from('sensitive broken pdf contents'), 'broken.pdf');
       const uploaded = await hub.app.inject({ method: 'POST', url: '/api/reimburse/imports', headers: { cookie, ...form.getHeaders() }, payload: form.getBuffer() });
@@ -101,7 +101,7 @@ describe('reimburse import job persistence', () => {
   it('reparses stored files for the owner and is idempotent across repeated requests', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const uploaded = await upload(hub.app, cookie);
       const id = uploaded.json().job.id as string;
       const original = await readyJob(hub.app, cookie, id);
@@ -120,7 +120,7 @@ describe('reimburse import job persistence', () => {
       expect(replayed.files).toEqual(reparsed.files);
       expect(hub.database.db.rowCount('reimburse_entries')).toBe(0);
 
-      const reviewerCookie = await login(hub.app, 'reviewer', TEST_PASSWORDS.reviewer);
+      const reviewerCookie = await login(hub.app, 'reviewer');
       const forbidden = await hub.app.inject({ method: 'POST', url: `/api/reimburse/imports/${id}/reparse`, headers: { cookie: reviewerCookie } });
       expect(forbidden.statusCode).toBe(403);
     } finally { await hub.close(); }
@@ -129,7 +129,7 @@ describe('reimburse import job persistence', () => {
   it('does not reopen an abandoned job after its import bytes were deleted', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const uploaded = await upload(hub.app, cookie);
       const id = uploaded.json().job.id as string;
       await readyJob(hub.app, cookie, id);
@@ -146,7 +146,7 @@ describe('reimburse import job persistence', () => {
   it('deletes one pending file and immediately recomputes a unique match', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const uploaded = await upload(hub.app, cookie, 2);
       const id = uploaded.json().job.id as string;
       const job = await readyJob(hub.app, cookie, id);

@@ -11,7 +11,6 @@ import { useI18n } from './i18n';
 import { APIBASE_KEY, SETUP_LANDING_KEY, WRITE_TOKEN_KEY } from './constants';
 import { IdentityBar } from './features/identity/IdentityBar';
 import { LoginGate } from './features/identity/LoginGate';
-import { ForcePinGate } from './features/identity/ForcePinGate';
 import { PageBoundary } from './shared/PageBoundary';
 import { canWriteIdentity } from './shared/lib/identity-utils';
 
@@ -69,11 +68,10 @@ function ConsoleApp({ apiClient, settings }: { apiClient: HubApiClient; settings
     && !setupStateQuery.isLoading && hasPmMember === false;
   if (gateConditionMet) gateShownRef.current = true;
   if (gateConditionMet || (gateShownRef.current && !gateDone)) {
-    return <PageBoundary key="bootstrap"><BootstrapGate client={apiClient} onDone={() => { gateShownRef.current = false; setGateDone(true); }} /></PageBoundary>;
+    return <PageBoundary key="bootstrap"><BootstrapGate onDone={() => { gateShownRef.current = false; setGateDone(true); }} /></PageBoundary>;
   }
   if (identityMode === 'identity' && !sessionQuery.isLoading) {
-    if (!identitySession) return <LoginGate client={apiClient} />;
-    if (sessionQuery.data?.mustSetPin) return <ForcePinGate client={apiClient} session={identitySession} />;
+    if (!identitySession) return <LoginGate />;
   }
   const activePage = CONSOLE_PAGES.find((item) => item.key === page) ?? CONSOLE_PAGES[0];
   const renderCtx: PageRenderCtx = { apiClient, source: SOURCE, onNavigate: setPage, identity };

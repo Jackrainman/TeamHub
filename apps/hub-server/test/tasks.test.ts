@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestHub, login, memberId, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { createTestHub, login, memberId, type TestHub } from './support/build-test-hub-server.js';
 import { feishuTaskRecord, seedFeishuMirror } from './support/feishu-mirror.js';
 import { SqliteTaskMirrorRepository } from '../src/modules/integrations/public.js';
 
@@ -18,7 +18,7 @@ describe('read-only Feishu tasks API', () => {
       feishuTaskRecord('rec-1', 'task-v1-1', { 标题: '本人镜像任务' }),
       feishuTaskRecord('rec-2', 'task-v1-2', { 标题: '他人镜像任务', 负责人: 'reviewer' }),
     ]);
-    const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+    const cookie = await login(hub.app, 'owner');
     const response = await hub.app.inject({ method: 'GET', url: '/api/tasks?scope=mine', headers: { cookie } });
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json().tasks).toHaveLength(1);
@@ -38,7 +38,7 @@ describe('read-only Feishu tasks API', () => {
   it('rejects every legacy task write with 403 and leaves both stores unchanged', async () => {
     hub = createTestHub();
     await seedFeishuMirror(hub, [feishuTaskRecord('rec-1', 'task-v1-1')]);
-    const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+    const cookie = await login(hub.app, 'owner');
     const writes = [
       '/api/tasks',
       '/api/weeks/2026-W47/tasks',

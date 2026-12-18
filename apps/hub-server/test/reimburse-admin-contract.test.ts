@@ -4,7 +4,6 @@ import {
   createTestHub,
   login,
   memberId,
-  TEST_PASSWORDS,
   type TestHub,
 } from './support/build-test-hub-server.js';
 
@@ -24,8 +23,8 @@ describe('reimburse → system admin public contract', () => {
       [ownerId]: 'owner',
     });
 
-    const adminCookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
-    const ownerCookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+    const adminCookie = await login(hub.app, 'admin');
+    const ownerCookie = await login(hub.app, 'owner');
     expect((await hub.app.inject({ method: 'GET', url: '/api/reimburse/batches', headers: { cookie: adminCookie } })).statusCode).toBe(200);
     expect((await hub.app.inject({ method: 'GET', url: '/api/reimburse/batches', headers: { cookie: ownerCookie } })).statusCode).toBe(403);
   });

@@ -1,13 +1,14 @@
 import { AppSettingsSchema, type AppSettings, type SetupInitRequest } from '@teamhub/hub-contracts';
 import { SqliteDatabase } from './sqlite-db.js';
 
-export const V1_SCHEMA_VERSION = 2;
+export const V1_SCHEMA_VERSION = 3;
 const LEGACY_ENTITY_TABLES = [
   'app_settings', 'groups', 'members', 'tasks', 'reimburse_entries', 'reimburse_batches',
   'reimburse_payouts', 'reimburse_evidence_downloads', 'reimburse_import_jobs',
 ] as const;
 const FEISHU_CACHE_TABLES = ['feishu_task_mirror', 'feishu_task_sync_state', 'feishu_task_sync_issues'] as const;
-const ENTITY_TABLES = [...LEGACY_ENTITY_TABLES, ...FEISHU_CACHE_TABLES] as const;
+const FEISHU_AUTH_TABLES = ['feishu_identity', 'feishu_auth_state'] as const;
+const ENTITY_TABLES = [...LEGACY_ENTITY_TABLES, ...FEISHU_CACHE_TABLES, ...FEISHU_AUTH_TABLES] as const;
 const BUSINESS_TABLES = LEGACY_ENTITY_TABLES.filter((table) => table !== 'app_settings');
 
 export class V1Database {
@@ -16,10 +17,10 @@ export class V1Database {
   static open(filePath: string): V1Database {
     const db = SqliteDatabase.open(filePath);
     const version = db.readUserVersion();
-    if (![0, 1, V1_SCHEMA_VERSION].includes(version)) {
+    if (![0, 1, 2, V1_SCHEMA_VERSION].includes(version)) {
       const actual = version;
       db.close();
-      throw new Error(`unsupported database schema ${actual}; expected v1/v2`);
+      throw new Error(`unsupported database schema ${actual}; expected v1/v2/v3`);
     }
     try {
       db.tx(() => {
@@ -27,6 +28,8 @@ export class V1Database {
         db.ensureEntityTables(ENTITY_TABLES);
         db.ensureSingletonEntityTable('reimburse_profile', 'singleton');
         db.ensureSessionTable();
+        // Switching to Feishu-only login revokes sessions issued by the retired PIN flow.
+        if (version < 3) db.clearTable('sessions');
         db.setMeta('schema_kind', 'unified');
         db.setUserVersion(V1_SCHEMA_VERSION);
       });

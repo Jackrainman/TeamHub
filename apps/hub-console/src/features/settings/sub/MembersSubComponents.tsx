@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   deriveLeafGroups,
   type Group,
@@ -7,78 +7,14 @@ import {
 } from '@teamhub/hub-contracts';
 import type { HubApiClient } from '../../../api/client';
 import { useI18n } from '../../../i18n';
-import { Field } from '../../../components/Field';
-import { FormActions } from '../../../components/FormActions';
 import { RosterReportView } from '../../../shared/roster';
 import { GroupLeadConfirm } from '../GroupLeadConfirm';
 import { RosterPreviewTable } from '../RosterPreviewTable';
 import { humanizeFormError } from '../../../utils';
 import {
-  useSetupAdminMutation,
   useRosterPreviewMutation,
   useRosterImportMutation,
 } from '../hooks';
-
-export function SetupAdminCard({
-  client,
-  writeLocked,
-  lockHint,
-  onDone,
-}: {
-  client: HubApiClient;
-  writeLocked: boolean;
-  lockHint: string | null;
-  onDone: () => void;
-}) {
-  const { t } = useI18n();
-  const [pin, setPin] = useState('');
-  const mutation = useSetupAdminMutation(client, pin, () => {
-    setPin('');
-    onDone();
-  });
-  const valid = pin.trim().length >= 8 && !writeLocked;
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!valid) return;
-    mutation.mutate();
-  }
-
-  return (
-    <form
-      className="setup-admin-card"
-      onSubmit={submit}
-      title={writeLocked ? (lockHint ?? undefined) : undefined}
-    >
-      <div>
-        <strong>{t('settings.members.setup.title')}</strong>
-        <p className="settings-desc">{t('settings.members.setup.desc')}</p>
-      </div>
-      <Field label={t('settings.members.setup.pinLabel')} required>
-        <input
-          type="password"
-          value={pin}
-          placeholder={t('settings.members.setup.pinPlaceholder')}
-          onChange={(e) => setPin(e.target.value)}
-          autoComplete="new-password"
-          aria-required
-        />
-      </Field>
-      <FormActions
-        submitLabel={t('settings.members.setup.submit')}
-        submittingLabel={t('settings.members.setup.submitting')}
-        submitting={mutation.isPending}
-        disabled={!valid}
-        error={
-          mutation.error
-            ? humanizeFormError(mutation.error, t, 'settings.members.setup.error')
-            : null
-        }
-        success={mutation.isSuccess ? t('settings.members.setup.success') : null}
-      />
-    </form>
-  );
-}
 
 export function RosterImportBlock({
   client,

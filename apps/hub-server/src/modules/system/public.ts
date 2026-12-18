@@ -30,7 +30,6 @@ export interface SystemPublicApi {
   listMembers(): MemberPublic[];
   listGroups(): Group[];
   listForSearch(): MemberSearchRow[];
-  memberHasPin(memberId: string): boolean;
   isSuperAdmin(memberId: string): Promise<boolean>;
   displayNames(): Promise<Record<string, string>>;
 }
@@ -66,7 +65,6 @@ export function createSystemModule(db: SqliteDatabase): SystemModule {
         displayName: member.displayName,
         groupId: member.groupId,
       })),
-      memberHasPin: (memberId) => Boolean(repository.getMember(memberId)?.pinHash),
       isSuperAdmin: async (memberId) => isSuperAdmin(repository.listMembers(), memberId),
       displayNames: async () => Object.fromEntries(
         repository.listMembers().map((member) => [member.id, member.displayName]),

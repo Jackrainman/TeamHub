@@ -11,8 +11,7 @@ import { GRADE_KEY } from '../../shared/roster';
  * 名册导入预览表（ROSTER-IMPORT-PREVIEW 刀⑦，onboarding-init-wizard-2026-07-25 §2 决策2）：
  * CSV 纯文本做不了下拉——上传 → server 只解析不落库（preview）→ 本表行内编辑（年级下拉七档 /
  * 组 input+datalist 预填现有叶子组名，可手打新组名 = 导入时自动建组）→ 确认后才真正导入。
- * 坏行（解析失败）红标展示、**绝不参与提交**（failed 永不并入 rows）。设置页名册区与初始化向导
- * RosterStep 两处共用。I0：全是回显给操作者本人的名单事实，无聚合统计。
+ * 设置页名册区的预览与确认。I0：全是回显给操作者本人的名单事实，无聚合统计。
  *
  * 大表性能（2026-08-03 用户反馈卡死修复）：渲染窗口分批（ROSTER_PREVIEW_PAGE 行 + 「显示更多」），
  * 行组件 memo + 行级身份不变（编辑 helper 只换目标行对象）——几千行不再一次性进 DOM、

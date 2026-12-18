@@ -2,7 +2,7 @@ import FormData from 'form-data';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { ReimburseImportJob } from '@teamhub/hub-contracts';
-import { createTestHub, login, TEST_PASSWORDS } from './support/build-test-hub-server.js';
+import { createTestHub, login } from './support/build-test-hub-server.js';
 
 const { recognize, terminate } = vi.hoisted(() => ({ recognize: vi.fn(), terminate: vi.fn() }));
 vi.mock('tesseract.js', () => ({
@@ -27,7 +27,7 @@ describe('reimburse OCR invoice fields', () => {
     const hub = createTestHub();
     vi.stubEnv('TEAMHUB_IMPORT_LANG_DIR', path.join(hub.root, 'ocr-lang'));
     try {
-      const cookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+      const cookie = await login(hub.app, 'admin');
       const profile = await hub.app.inject({
         method: 'PUT', url: '/api/reimburse/profile', headers: { cookie },
         payload: { expectedPurchaserName: '新疆大学', expectedPurchaserTaxNo: '12650000457601471G' },

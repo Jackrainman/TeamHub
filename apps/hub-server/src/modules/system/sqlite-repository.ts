@@ -67,16 +67,6 @@ export class SqliteSettingsRepository implements SettingsRepository {
       return { ok: true as const, member: this.saveMember({ ...member, projectManager: value, updatedAt: new Date().toISOString() }) };
     });
   }
-  setMemberPin(id: string, pinHash: string | null): Member | undefined {
-    return this.db.tx(() => {
-      const member = this.getMember(id);
-      if (!member) return undefined;
-      const next = { ...member, updatedAt: new Date().toISOString() };
-      if (pinHash === null) delete next.pinHash;
-      else next.pinHash = pinHash;
-      return this.saveMember(next);
-    });
-  }
   importRoster(rows: readonly RosterImportRow[]): RosterImportOutcome {
     return this.db.tx(() => {
       const result: RosterImportOutcome = { created: [], updated: [], failed: [], missingFromSheet: [], createdGroups: [] };
@@ -106,33 +96,6 @@ export class SqliteSettingsRepository implements SettingsRepository {
         }
       }
       return result;
-    });
-  }
-  bootstrapAdministrator(input: {
-    displayName: string; groupName?: string; asGroupLead?: boolean; grade?: Member['grade'];
-    pinHash: string; currentMemberId?: string;
-  }): Member {
-    return this.db.tx(() => {
-      if (this.listMembers().some((member) => member.projectManager)) throw new Error('administrator already exists');
-      let member = input.currentMemberId ? this.getMember(input.currentMemberId) : this.listMembers().find((item) => item.displayName === input.displayName);
-      if (!member) {
-        if (!input.groupName) throw new Error('groupName required');
-        let group = this.listGroups().find((item) => item.name === input.groupName);
-        if (!group) {
-          const created = this.createGroup(input.groupName);
-          if (!created.ok) throw new Error('groupName conflict');
-          group = created.group;
-        }
-        const grade = input.grade ?? 'freshman';
-        member = MemberSchema.parse({
-          id: nextId(this.db, 'members', 'member-v1'), displayName: input.displayName,
-          role: input.asGroupLead ? 'groupAdmin' : 'member', grade, groupId: group.id,
-          updatedAt: new Date().toISOString(),
-        });
-        this.db.insertRow('members', member.id, member);
-      }
-      return this.saveMember({ ...member, projectManager: true, pinHash: input.pinHash,
-        role: input.asGroupLead ? 'groupAdmin' : member.role, updatedAt: new Date().toISOString() });
     });
   }
 }

@@ -9,7 +9,7 @@ import { Select } from '../../components/Select';
 import { humanizeFormError } from '../../utils';
 import { MEMBER_ROLE_OPTIONS, ROLE_KEY } from './settings-constants';
 import { sectionPermission } from './section-permission';
-import { SetupAdminCard, RosterImportBlock } from './sub/MembersSubComponents';
+import { RosterImportBlock } from './sub/MembersSubComponents';
 import { useMemberMutations } from './hooks';
 
 export function MembersPermissionsSection({
@@ -34,14 +34,12 @@ export function MembersPermissionsSection({
     void queryClient.invalidateQueries({ queryKey: ['groups'] });
   };
 
-  const { roleMutation, pmMutation, clearPinMutation } = useMemberMutations(client);
+  const { roleMutation, pmMutation } = useMemberMutations(client);
 
   const members = membersQuery.data?.members ?? [];
   const groups = groupsQuery.data?.groups ?? [];
   const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? id;
-  const hasPm = members.some((m) => m.projectManager === true);
   const emptyRoster = !membersQuery.isLoading && members.length === 0;
-  const showSetup = identity.mode === 'identity' && !membersQuery.isLoading && !hasPm;
 
   return (
     <section className="panel settings-panel">
@@ -59,14 +57,6 @@ export function MembersPermissionsSection({
           groups={groups}
           onImported={invalidateRoster}
         />
-        {showSetup ? (
-          <SetupAdminCard
-            client={client}
-            writeLocked={writeLocked}
-            lockHint={lockHint}
-            onDone={invalidateMembers}
-          />
-        ) : null}
         {membersQuery.isLoading ? (
           <p className="settings-desc" role="status" aria-live="polite">…</p>
         ) : members.length === 0 ? (
@@ -123,43 +113,11 @@ export function MembersPermissionsSection({
                     />
                     <span>{t('settings.members.pm.toggle')}</span>
                   </label>
-                  {identity.mode === 'identity' ? (
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--sm"
-                      disabled={
-                        writeLocked ||
-                        (clearPinMutation.isPending &&
-                          clearPinMutation.variables?.id === member.id)
-                      }
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t('settings.members.resetPin.confirm', {
-                              name: member.displayName,
-                            }),
-                          )
-                        ) {
-                          clearPinMutation.mutate({ id: member.id });
-                        }
-                      }}
-                    >
-                      {t('settings.members.resetPin')}
-                    </button>
-                  ) : null}
                 </div>
               </article>
             ))}
           </div>
         )}
-        {clearPinMutation.isSuccess ? (
-          <p className="form-hint">{t('settings.members.resetPin.done')}</p>
-        ) : null}
-        {clearPinMutation.error ? (
-          <p className="form-hint form-hint--warn">
-            {humanizeFormError(clearPinMutation.error, t, 'settings.members.resetPin.error')}
-          </p>
-        ) : null}
         {roleMutation.error ? (
           <p className="form-hint form-hint--warn">
             {humanizeFormError(roleMutation.error, t, 'settings.members.role.error')}

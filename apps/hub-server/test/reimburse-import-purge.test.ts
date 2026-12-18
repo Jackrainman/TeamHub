@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import FormData from 'form-data';
 import { describe, expect, it, vi } from 'vitest';
-import { createTestHub, login, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { createTestHub, login, type TestHub } from './support/build-test-hub-server.js';
 
 const invoiceXml = `<?xml version="1.0"?><Invoice><EIid>12345678901234567890</EIid><IssueTime>2026-11-20</IssueTime><SellerName>测试商店</SellerName><TotalTax-includedAmount>24.50</TotalTax-includedAmount><Item><ItemName>测试物料</ItemName><Quantity>1</Quantity><Amount>24.50</Amount></Item></Invoice>`;
 const paymentXml = '支付成功\n交易金额：￥24.50\n交易单号：PURGE-TEST';
@@ -29,7 +29,7 @@ describe('reimburse import purge', () => {
   it('lets the owner purge an unconfirmed job, its bytes, its DB row, and writes an audit log', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const id = await upload(hub, cookie);
       const bytesPath = path.join(hub.root, 'imports', id);
       expect(fs.existsSync(bytesPath)).toBe(true);
@@ -49,8 +49,8 @@ describe('reimburse import purge', () => {
   it('rejects another member without deleting bytes or the DB row', async () => {
     const hub = createTestHub();
     try {
-      const owner = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
-      const reviewer = await login(hub.app, 'reviewer', TEST_PASSWORDS.reviewer);
+      const owner = await login(hub.app, 'owner');
+      const reviewer = await login(hub.app, 'reviewer');
       const id = await upload(hub, owner);
 
       const response = await purge(hub, reviewer, id);
@@ -63,7 +63,7 @@ describe('reimburse import purge', () => {
   it('rejects purge after confirmation but still permits the original close operation', async () => {
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const id = await upload(hub, cookie, true);
       const current = await hub.app.inject({ method: 'GET', url: `/api/reimburse/imports/${id}`, headers: { cookie } });
       const pair = current.json().job.pairs[0];
@@ -84,8 +84,8 @@ describe('reimburse import purge', () => {
   it('lets finance purge another member\'s unconfirmed job and its bytes', async () => {
     const hub = createTestHub();
     try {
-      const owner = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
-      const admin = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+      const owner = await login(hub.app, 'owner');
+      const admin = await login(hub.app, 'admin');
       const id = await upload(hub, owner);
 
       const response = await purge(hub, admin, id);

@@ -8,7 +8,7 @@ const { startV1Server, withBrowser, login, assertNoOverflow } = require('./lib/v
       page.on('request', request => {
         if (request.method() === 'POST' && /\/api\/(tasks|weeks)\b/.test(request.url())) taskWrites.push(request.url());
       });
-      await login(page, hub, 'admin', hub.passwords.admin);
+      await login(page, hub, 'admin');
       await page.getByText(/数据来源：飞书 · 同步于/).first().waitFor();
       assert.equal(await page.getByRole('button', { name: '新建任务', exact: true }).count(), 0);
       await page.getByRole('button', { name: '全队', exact: true }).click();

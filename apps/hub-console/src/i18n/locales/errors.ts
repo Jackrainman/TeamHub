@@ -14,6 +14,10 @@ export const zhErrors = {
   'apiError.SESSION_REQUIRED': '请先登录后再执行这项操作。',
   'apiError.INTERNAL': '服务暂时异常，请稍后重试；仍失败时请联系管理员。',
   'apiError.TASK_SOURCE_READONLY': '任务已迁移至飞书，请在飞书中编辑。',
+  'apiError.OAUTH_STATE_INVALID': '登录状态已过期，请重新发起飞书登录。',
+  'apiError.FEISHU_OAUTH_FAILED': '飞书登录失败，请稍后重试。',
+  'apiError.FEISHU_TENANT_FORBIDDEN': '该飞书账号不属于本团队。',
+  'apiError.READ_ONLY_GUEST': '未绑定名册的飞书账号只能只读访问。',
 };
 export const enErrors = {
   'apiError.VALIDATION_FAILED': 'The submitted data did not pass validation. Check the fields and try again.',
@@ -31,4 +35,8 @@ export const enErrors = {
   'apiError.SESSION_REQUIRED': 'Sign in before performing this action.',
   'apiError.INTERNAL': 'The service is temporarily unavailable. Retry later or contact an administrator.',
   'apiError.TASK_SOURCE_READONLY': 'Tasks now live in Feishu. Edit them there.',
+  'apiError.OAUTH_STATE_INVALID': 'The login state expired. Start Feishu login again.',
+  'apiError.FEISHU_OAUTH_FAILED': 'Feishu login failed. Please retry later.',
+  'apiError.FEISHU_TENANT_FORBIDDEN': 'This Feishu account does not belong to the team.',
+  'apiError.READ_ONLY_GUEST': 'Feishu accounts not linked to the roster are read-only.',
 };

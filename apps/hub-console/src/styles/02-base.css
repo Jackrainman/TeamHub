@@ -87,7 +87,7 @@ a, button, .nav-item, .seg__btn, .icon-button, .metric-tile, .gap-card, .data-ro
   margin-left: 10px;
 }
 
-/* ===== AUTH-GATE：整屏登录闸 / 首登强制设 PIN 闸 =====
+/* ===== AUTH-GATE：飞书 OAuth 整屏登录闸 =====
    主题对齐（BUG-LOGIN-THEME）：原 .card 用 var(--panel, #fff)/var(--bg, #fff)/var(--line) 取色，
    这三条 token 在 01-tokens.css 无定义——卡片与输入框恒为硬编码白底，dark/tech 等深色主题下不随动。
    现改为消费 .card（B4）与 .gate-field input 同一套主题 token：--surface/--border/--border-strong/
@@ -127,28 +127,6 @@ a, button, .nav-item, .seg__btn, .icon-button, .metric-tile, .gap-card, .data-ro
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.6;
-}
-
-.auth-gate__username,
-.auth-gate__pin {
-  width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--text-base);
-  background: var(--surface-raised);
-  color: var(--text);
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-.auth-gate__username:hover:not(:focus),
-.auth-gate__pin:hover:not(:focus) {
-  border-color: var(--text);
-}
-.auth-gate__username:focus,
-.auth-gate__pin:focus {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
 }
 
 .console-toolbar {
@@ -229,42 +207,6 @@ a, button, .nav-item, .seg__btn, .icon-button, .metric-tile, .gap-card, .data-ro
   color: var(--text);
   font-size: var(--text-base);
   cursor: pointer;
-}
-
-.identity-bar--form {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.identity-bar__pin {
-  width: 120px;
-}
-.identity-bar__username {
-  width: 140px;
-}
-/* 控件皮肤走控件基线（02-base.css CONTROL-BASELINE）；此处只留布局差异与交互态。 */
-.identity-bar--form select:hover:not(:focus),
-.identity-bar--form input:hover:not(:focus) {
-  border-color: var(--text);
-}
-.identity-bar--form select:focus,
-.identity-bar--form input:focus {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-}
-
-/* （B3）皮肤走 .btn--primary/.btn--secondary；此处只留布局差异（38px 与相邻输入框齐高）。
-   复合选择器抬一级特异度：本规则在源序上先于 .btn--sm，padding 需要赢它。 */
-.btn.identity-bar__submit,
-.btn.identity-bar__cancel {
-  height: 38px;
-  padding: 0 12px;
-}
-
-.identity-bar__error {
-  flex-basis: 100%;
 }
 
 /* 匿名模式中性徽章（K2 身份体验刀）：被动标识，非可点控件——default 光标、随工具条行居中。 */

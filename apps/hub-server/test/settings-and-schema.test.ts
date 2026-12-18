@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
 import { afterEach, describe, expect, it } from 'vitest';
 import { openV1Database } from '../src/store/v1-database.js';
-import { createTestHub, login, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { createTestHub, login, type TestHub } from './support/build-test-hub-server.js';
 
 let hub: TestHub | undefined;
 afterEach(async () => { if (hub) await hub.close(); hub = undefined; });
@@ -25,7 +25,9 @@ describe('v1 schema and settings', () => {
     expect(current.db.rowCount('groups')).toBe(0);
     expect(current.db.rowCount('members')).toBe(0);
     expect(current.db.rowCount('tasks')).toBe(0);
-    expect(current.db.readUserVersion()).toBe(2);
+    expect(current.db.readUserVersion()).toBe(3);
+    expect(current.db.tableExists('feishu_identity')).toBe(true);
+    expect(current.db.tableExists('feishu_auth_state')).toBe(true);
     expect(current.db.tableExists('feishu_task_mirror')).toBe(true);
     expect(current.db.tableExists('feishu_task_sync_state')).toBe(true);
     expect(current.db.getMeta('schema_kind')).toBe('unified');
@@ -37,20 +39,25 @@ describe('v1 schema and settings', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v2-migration-'));
     const file = path.join(root, 'v1.sqlite');
     const old = new DatabaseSync(file);
-    old.exec('PRAGMA user_version = 1; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE tasks (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+    old.exec(`PRAGMA user_version = 1;
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE tasks (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE sessions (token TEXT PRIMARY KEY, member_id TEXT NOT NULL, identity TEXT NOT NULL, expires_at INTEGER NOT NULL, pin_upgrade_required INTEGER NOT NULL DEFAULT 0);
+      INSERT INTO sessions VALUES ('legacy-pin-session', 'member-v1-1', '{}', 9999999999999, 0);`);
     old.prepare('INSERT INTO tasks (id, data) VALUES (?, ?)').run('task-v1-archive', JSON.stringify({ title: '存档任务' }));
     old.close();
     const migrated = openV1Database(file);
-    expect(migrated.db.readUserVersion()).toBe(2);
+    expect(migrated.db.readUserVersion()).toBe(3);
     expect(migrated.db.getRow('tasks', 'task-v1-archive')).toEqual({ title: '存档任务' });
     expect(migrated.db.tableExists('feishu_task_mirror')).toBe(true);
+    expect(migrated.db.prepare('SELECT COUNT(*) AS count FROM sessions').get()).toEqual({ count: 0 });
     migrated.close();
     fs.rmSync(root, { recursive: true, force: true });
   });
 
   it('manages groups, member roles and last-admin protection through authorized routes', async () => {
     hub = createTestHub();
-    const cookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+    const cookie = await login(hub.app, 'admin');
     const created = await hub.app.inject({ method: 'POST', url: '/api/groups', headers: { cookie }, payload: { name: '算法' } });
     expect(created.statusCode).toBe(201);
     const group = created.json().group;
@@ -67,7 +74,7 @@ describe('v1 schema and settings', () => {
     const role = await hub.app.inject({ method: 'PUT', url: `/api/members/${owner.id}/role`, headers: { cookie }, payload: { role: 'groupAdmin' } });
     expect(role.statusCode).toBe(200);
     expect(role.json().member.role).toBe('groupAdmin');
-    expect(role.json().member.pinHash).toBeUndefined();
+    expect(role.json().member.openId).toBeUndefined();
     expect((await hub.app.inject({ method: 'GET', url: '/api/export/roster', headers: { cookie } })).statusCode).toBe(200);
     expect((await hub.app.inject({ method: 'GET', url: '/api/export/tasks', headers: { cookie } })).statusCode).toBe(200);
   });

@@ -4,10 +4,6 @@ import type { HubApiClient } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { useHubMutation } from '../../hooks/useHubMutation';
 
-export function useSetupAdminMutation(client: HubApiClient, pin: string, onSuccess: () => void) {
-  return useHubMutation({ meta: { silent: true }, invalidateKeys: [],
-    mutationFn: () => client.setupSuperAdmin({ pin }), onSuccess });
-}
 export function useRosterPreviewMutation(client: HubApiClient, onSuccess: (data: RosterPreviewResponse) => void) {
   return useHubMutation({ meta: { silent: true }, invalidateKeys: [],
     mutationFn: (file: File) => client.previewRoster(file), onSuccess });
@@ -38,8 +34,5 @@ export function useMemberMutations(client: HubApiClient) {
   const pmMutation = useHubMutation({ meta: { silent: true }, invalidateKeys: [],
     mutationFn: (vars: { id: string; projectManager: boolean }) => client.setMemberProjectManager(vars.id, { projectManager: vars.projectManager }),
     onSuccess: (data) => syncMember(data.member) });
-  const clearPinMutation = useHubMutation({ meta: { silent: true }, invalidateKeys: [],
-    mutationFn: (vars: { id: string }) => client.clearMemberPin(vars.id),
-    onSuccess: (data) => syncMember(data.member) });
-  return { roleMutation, pmMutation, clearPinMutation };
+  return { roleMutation, pmMutation };
 }

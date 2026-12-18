@@ -23,7 +23,7 @@ export function canWriteIdentity(
   mode: IdentityMode,
   session: SessionIdentity | null,
 ): boolean {
-  return mode !== 'identity' || session !== null;
+  return mode !== 'identity' || (session !== null && !session.readOnly);
 }
 
 /**

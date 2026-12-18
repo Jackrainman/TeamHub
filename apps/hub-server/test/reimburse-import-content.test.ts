@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ReimburseImportJobSchema, type ReimburseImportFile } from '@teamhub/hub-contracts';
-import { createTestHub, login, memberId, TEST_PASSWORDS } from './support/build-test-hub-server.js';
+import { createTestHub, login, memberId } from './support/build-test-hub-server.js';
 
 function storedFile(id: string, originalName: string, ext: string, status: ReimburseImportFile['status'] = 'parsed'): ReimburseImportFile {
   return {
@@ -39,7 +39,7 @@ describe('reimburse import original content', () => {
     const hub = createTestHub();
     try {
       const { id, files } = seedJob(hub);
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const expected = new Map([
         ['reif-invoice-pdf', 'application/pdf'],
         ['reif-payment-png', 'image/png'],
@@ -63,7 +63,7 @@ describe('reimburse import original content', () => {
     const hub = createTestHub();
     try {
       const { id } = seedJob(hub);
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       for (const url of [
         `/api/reimburse/imports/${id}/files/reif-not-in-job/content`,
         `/api/reimburse/imports/reimp-other-job/files/reif-invoice-pdf/content`,
@@ -80,10 +80,10 @@ describe('reimburse import original content', () => {
     try {
       const { id } = seedJob(hub);
       const url = `/api/reimburse/imports/${id}/files/reif-invoice-pdf/content`;
-      const reviewer = await login(hub.app, 'reviewer', TEST_PASSWORDS.reviewer);
+      const reviewer = await login(hub.app, 'reviewer');
       const forbidden = await hub.app.inject({ method: 'GET', url, headers: { cookie: reviewer } });
       expect(forbidden.statusCode, forbidden.body).toBe(403);
-      const finance = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+      const finance = await login(hub.app, 'admin');
       const allowed = await hub.app.inject({ method: 'GET', url, headers: { cookie: finance } });
       expect(allowed.statusCode, allowed.body).toBe(200);
     } finally { await hub.close(); }

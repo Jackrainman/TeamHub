@@ -3,15 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { GroupSchema, MemberSchema } from '@teamhub/hub-contracts';
-import { hashPin } from '../../src/identity/pin.js';
 import { FixedClock } from '../../src/clock.js';
 import { buildHubServer } from '../../src/server.js';
 import { openV1Database, type V1Database } from '../../src/store/v1-database.js';
 import { createSystemModule, type SystemPublicApi } from '../../src/modules/system/public.js';
 
-export const TEST_PASSWORDS = {
-  admin: 'admin-password', owner: 'owner-password', reviewer: 'reviewer-password',
-} as const;
 export interface TestHub {
   app: FastifyInstance;
   database: V1Database;
@@ -19,6 +15,25 @@ export interface TestHub {
   root: string;
   close: () => Promise<void>;
 }
+
+function feishuTestFetcher(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url === 'https://accounts.feishu.cn/oauth/v3/token') {
+    const body = new URLSearchParams(String(init?.body));
+    const code = body.get('code') ?? '';
+    return Promise.resolve(Response.json({ access_token: `uat_${code}`, token_type: 'Bearer' }));
+  }
+  if (url === 'https://open.feishu.cn/open-apis/authen/v1/user_info') {
+    const authorization = init?.headers as Record<string, string>;
+    const username = authorization.authorization.replace('Bearer uat_', '');
+    return Promise.resolve(Response.json({ data: {
+      open_id: `ou_${username}`, name: username, avatar_url: 'https://example.invalid/avatar.png',
+      tenant_key: username === 'other-tenant' ? 'tenant_other' : 'tenant_test',
+    } }));
+  }
+  return Promise.resolve(new Response('not found', { status: 404 }));
+}
+
 export function createTestHub(now = '2026-11-17T04:00:00.000Z'): TestHub {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teamhub-v1-server-'));
   const database = openV1Database(path.join(root, 'teamhub.sqlite'));
@@ -33,16 +48,29 @@ export function createTestHub(now = '2026-11-17T04:00:00.000Z'): TestHub {
     role: 'member',
     groupId: group.id,
     updatedAt: new Date(now).toISOString(),
-    pinHash: hashPin(TEST_PASSWORDS[member.displayName as keyof typeof TEST_PASSWORDS]),
   }));
   database.db.tx(() => {
     database.db.insertRow('groups', group.id, group);
-    for (const member of members) database.db.insertRow('members', member.id, member);
+    for (const member of members) {
+      database.db.insertRow('members', member.id, member);
+      database.db.insertRow('feishu_identity', `cli_test:ou_${member.displayName}`, {
+        appId: 'cli_test', tenantKey: 'tenant_test', openId: `ou_${member.displayName}`,
+        memberId: member.id, displayName: member.displayName, linkedAt: new Date(now).toISOString(),
+      });
+    }
   });
   const system = createSystemModule(database.db).publicApi;
   const evidenceDir = path.join(root, 'evidence');
   process.env.TEAMHUB_EVIDENCE_FILES_DIR = evidenceDir;
-  const app = buildHubServer({ database, clock: new FixedClock(new Date(now)) });
+  const app = buildHubServer({
+    database,
+    clock: new FixedClock(new Date(now)),
+    feishuAuth: {
+      appId: 'cli_test', appSecret: 'test-only-secret',
+      redirectUri: 'http://localhost/api/auth/feishu/callback', tenantKey: 'tenant_test',
+      adminOpenIds: ['ou_admin'], fetcher: feishuTestFetcher,
+    },
+  });
   return {
     app, database, system, root,
     close: async () => {
@@ -53,10 +81,27 @@ export function createTestHub(now = '2026-11-17T04:00:00.000Z'): TestHub {
     },
   };
 }
-export async function login(app: FastifyInstance, username: string, pin: string): Promise<string> {
-  const response = await app.inject({ method: 'POST', url: '/api/session', payload: { username, pin } });
-  if (response.statusCode !== 200) throw new Error(`login failed: ${response.statusCode} ${response.body}`);
-  return response.headers['set-cookie']!.toString().split(';')[0];
+
+export async function startOauth(app: FastifyInstance, returnTo = '/') {
+  const response = await app.inject({ method: 'GET', url: `/api/auth/feishu/start?returnTo=${encodeURIComponent(returnTo)}` });
+  const location = new URL(response.headers.location ?? 'http://invalid.local');
+  const state = location.searchParams.get('state') ?? '';
+  const cookies = Array.isArray(response.headers['set-cookie']) ? response.headers['set-cookie'] : [response.headers['set-cookie'] ?? ''];
+  const oauthCookie = cookies.find((cookie) => cookie.startsWith('teamhub_oauth='))?.split(';')[0] ?? '';
+  return { response, location, state, oauthCookie };
+}
+
+export async function login(app: FastifyInstance, username: string): Promise<string> {
+  const { state, oauthCookie } = await startOauth(app);
+  const response = await app.inject({
+    method: 'GET', url: `/api/auth/feishu/callback?code=${encodeURIComponent(username)}&state=${state}`,
+    headers: { cookie: oauthCookie },
+  });
+  if (response.statusCode !== 302) throw new Error(`login failed: ${response.statusCode} ${response.body}`);
+  const cookies = Array.isArray(response.headers['set-cookie']) ? response.headers['set-cookie'] : [response.headers['set-cookie'] ?? ''];
+  const cookie = cookies.find((item) => item.startsWith('teamhub_session='))?.split(';')[0];
+  if (!cookie) throw new Error(`login returned no session: ${response.body}`);
+  return cookie;
 }
 export function memberId(hub: TestHub, displayName: string): string {
   const member = hub.system.listMembers().find(item => item.displayName === displayName);

@@ -3,7 +3,7 @@ kind: canonical-domain
 status: active
 domain: system
 truth_for: setup-identity-members-groups-settings
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-18
 ---
 
 # System 领域
@@ -16,12 +16,13 @@ System 管首启动、部署模式、会话、成员、组织树、项目管理�
 
 - SQLite `app_settings` 单例保存数据模式、身份模式、垂直包、启用模块和初始化时间；无设置时只启动 setup 路由和静态页。
 - 首启动可选择演示/真实与匿名/身份，写入配置后以 exit code 42 请求包装脚本重启。
-- 身份模式有 session、成员 PIN、项目管理旗标和组长角色；匿名模式使用共享写门。
-- 会话与业务仓储共用统一 SQLite，服务重启后仍有效（D-096）。会话与 cookie 有效期 30 天，请求命中且剩余不足 15 天时续至当前时间后 30 天并重发 cookie；恰好剩余 15 天不续期，过期会话不复活。
-- SQLite schema v2→v3 在同一事务中仅增加 sessions 表及成员索引、更新版本，业务数据不变；v1 和更高未知版本仍拒绝打开。首次上线无法恢复旧内存会话，需重新登录一次。
-- 登出撤销当前 token；`GET /api/session` 保留未登录时 `200 + session:null` 的探测契约，受保护业务接口返回 401。PIN 升级标记随会话持久化，续期不清标记，修改本人 PIN 成功后按成员清除各会话标记。
-- 登录 = 自输用户名（名册 displayName，全名册唯一）+ 密码；下拉选人与「未登录读名册」已退役（D-093），BootstrapGate 判定走 /api/setup/state 的 hasPmMember。旧 <8 位 PIN 登录后强制重设。
-- 初始化门依次完成操作者、名册、组长、赛季、库存和知识库等步骤；部分步骤允许跳过。
+- 身份模式只提供飞书 OAuth 扫码登录；成员权限来自 `feishu_identity` 的 open_id↔memberId 显式映射、项目管理旗标和组长角色。未映射账号建立只读访客会话，不自动建 member，匿名模式仍使用共享写门。
+- 会话与业务仓储共用统一 SQLite，服务重启后仍有效（D-096）。会话与 cookie 有效期 30 天，请求命中且剩余不足 15 天时续至当前时间后 30 天并重发 cookie；过期会话不复活。
+- 当前统一 schema 为 v3：在 v2 镜像表之外新增 `feishu_identity` 与 `feishu_auth_state`。旧业务表不删除；v1/v2 可原地升级，更高未知版本拒绝打开。升级到 v3 时清空旧 PIN 会话，确保一步切换后只能重新走飞书登录。
+- 登出撤销当前 token；`GET /api/session` 保留未登录时 `200 + session:null` 的探测契约，受保护业务接口返回 401。只读访客可登出，其余写请求统一 403 `READ_ONLY_GUEST`。
+- OAuth start/callback 为预登录公开 GET。state 为 32 字节随机值、5 分钟有效、一次性消费，并绑定预登录 cookie 与站内 returnTo；服务端用 v3 token 和 user_info 获取 open_id/name/avatar/tenant_key，不申请部门、日历或 offline scope。
+- 租户可用 `FEISHU_TENANT_KEY` 固定，缺省时以首次成功回调记录。`FEISHU_ADMIN_OPEN_IDS` 可把指定 open_id 绑定到名册中唯一的项目管理成员，作为首登初始化；普通未绑定用户不会被提升为管理员。
+- 初始化管理员通过上述环境变量完成；名册导入、组长与角色管理仍在设置页。
 - 名册支持模板、预览、编辑后导入；叶子组是任务和成员归属候选。
 - 设置页可查看部署信息、切换身份模式、结束试驾、管理成员/组；飞书配置等运维向面板收在管理员可见的「开发者」折叠栏。名册导入只处理姓名、年级和组，不再自动授予验收权；PM 验收直接使用成员角色与项目管理旗标。
 
@@ -35,8 +36,8 @@ System 管首启动、部署模式、会话、成员、组织树、项目管理�
 ## 4. 领域不变式
 
 - 项目管理权限只控制敏感写操作，不授予个人产能视图。
-- PIN 明文只接收一次，散列不进入响应、日志和文档。
-- 初始化和 PIN 恢复必须先守 loopback/写门边界，再开放到非 loopback。
+- 飞书 App Secret 只在服务端环境/凭据文件，user_access_token 只在回调流程内存中使用；open_id 不进入公开 Member 投影。
+- OAuth state、预登录 cookie 和 returnTo 必须同时校验，授权码不得写入日志或前端存储。
 - 有子组的组是汇报节点，不是成员/任务分配候选；叶子组是可分配单元。
 - 匿名和身份模式切换不得删除业务数据。
 
@@ -52,7 +53,7 @@ System 管首启动、部署模式、会话、成员、组织树、项目管理�
 - `app_settings` 坏行、旧 schema 或有业务数据但无设置时会 fail-closed；不得用默认值绕过 unclaimed 状态。
 - demo→real 在同一 SQLite 事务清空业务事实；artifact 物理文件不在事务内，操作前必须另行备份。
 - system 仍通过 god `GovStore` 感知多域结构，需在模块迁移中收窄为 port。
-- loopback 初始化/恢复是宿主操作员能力，不得相信可伪造的转发头。
+- 管理员 open_id 初始化是宿主配置能力；更换飞书 App 后 open_id 会变化，必须重新绑定，不能按姓名静默合并。
 
 ## 7. 未落地差异与 TODO
 

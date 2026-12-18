@@ -1,6 +1,6 @@
 import FormData from 'form-data';
 import { describe, expect, it, vi } from 'vitest';
-import { createTestHub, login, TEST_PASSWORDS } from './support/build-test-hub-server.js';
+import { createTestHub, login } from './support/build-test-hub-server.js';
 
 const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
 vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({ getDocument }));
@@ -11,7 +11,7 @@ describe('reimburse import PDF parsing', () => {
     getDocument.mockReturnValue({ promise: Promise.resolve(document) });
     const hub = createTestHub();
     try {
-      const cookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+      const cookie = await login(hub.app, 'owner');
       const form = new FormData();
       form.append('files', Buffer.from([37, 80, 68, 70]), 'synthetic.pdf');
       const uploaded = await hub.app.inject({

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SystemTasksPort } from '../src/modules/system/public.js';
-import { createTestHub, login, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { createTestHub, login, type TestHub } from './support/build-test-hub-server.js';
 import { createTasksContractFixture } from './support/tasks-public-contract-fixture.js';
 import { feishuTaskRecord, seedFeishuMirror } from './support/feishu-mirror.js';
 
@@ -24,7 +24,7 @@ describe('system → tasks query public contract', () => {
       id: 'task-v1-export', title: '公开导出契约', groupId, status: 'pending',
       plannedStart: '2026-11-16', plannedEnd: '2026-11-22', rawSummary: 'system 不读 tasks 表',
     }]);
-    const adminCookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+    const adminCookie = await login(hub.app, 'admin');
     const exported = await hub.app.inject({ method: 'GET', url: '/api/export/tasks', headers: { cookie: adminCookie } });
     expect(exported.statusCode).toBe(200);
     expect(exported.body).toContain('task-v1-export');
@@ -33,7 +33,7 @@ describe('system → tasks query public contract', () => {
 
   it('keeps group deletion conflict behavior through the mirror-backed task query', async () => {
     hub = createTestHub();
-    const adminCookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+    const adminCookie = await login(hub.app, 'admin');
     const createdGroup = await hub.app.inject({
       method: 'POST', url: '/api/groups', headers: { cookie: adminCookie }, payload: { name: '任务占用组' },
     });

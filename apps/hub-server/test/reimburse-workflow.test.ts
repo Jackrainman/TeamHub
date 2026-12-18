@@ -1,7 +1,7 @@
 import FormData from 'form-data';
 import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestHub, login, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { createTestHub, login, type TestHub } from './support/build-test-hub-server.js';
 
 let hub: TestHub | undefined;
 afterEach(async () => { if (hub) await hub.close(); hub = undefined; });
@@ -12,7 +12,7 @@ async function action(app: TestHub['app'], cookie: string, id: string, action: s
 describe('reimburse workflow', () => {
   it('creates, stores evidence, submits, checks, approves, pays and exports', async () => {
     hub = createTestHub();
-    const cookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
+    const cookie = await login(hub.app, 'admin');
     const created = await hub.app.inject({ method: 'POST', url: '/api/reimburse/entries', headers: { cookie }, payload: {
       kind: 'expense', expenseType: 'taxi', summary: '市区交通', recognitionSource: 'manual',
       invoiceNo: 'TAXI-001', invoiceDate: '2026-11-01', seller: '出租车公司',

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestHub, login, TEST_PASSWORDS, type TestHub } from './support/build-test-hub-server.js';
+import { createTestHub, login, type TestHub } from './support/build-test-hub-server.js';
 
 let hub: TestHub | undefined;
 afterEach(async () => { if (hub) await hub.close(); hub = undefined; });
@@ -15,8 +15,8 @@ async function createEntry(app: TestHub['app'], cookie: string, summary: string)
 
 async function seedEntries() {
   hub = createTestHub();
-  const adminCookie = await login(hub.app, 'admin', TEST_PASSWORDS.admin);
-  const ownerCookie = await login(hub.app, 'owner', TEST_PASSWORDS.owner);
+  const adminCookie = await login(hub.app, 'admin');
+  const ownerCookie = await login(hub.app, 'owner');
   const adminEntryId = await createEntry(hub.app, adminCookie, '财务自己的报销');
   const ownerEntryId = await createEntry(hub.app, ownerCookie, '普通成员的报销');
   return { adminCookie, ownerCookie, adminEntryId, ownerEntryId };
