@@ -117,6 +117,19 @@ export class SqliteFeishuIdentityStore {
         this.db.insertRow('feishu_identity', id, identity);
       }
     }
+    if (!identity && adminOpenIds.length === 0 && !this.db.allRows<IdentityRow>('feishu_identity').length) {
+      // 首登引导：尚未配置 FEISHU_ADMIN_OPEN_IDS 且库里没有任何绑定时，
+      // 若登录者的飞书姓名唯一对应一名项目管理成员，则自动绑定为管理员。
+      const candidates = this.db.allRows<Member>('members').map((row) => MemberSchema.parse(row))
+        .filter((member) => member.projectManager && member.displayName === profile.name);
+      if (candidates.length === 1) {
+        identity = {
+          appId, tenantKey: profile.tenantKey, openId: profile.openId, memberId: candidates[0].id,
+          displayName: profile.name, avatarUrl: profile.avatarUrl, linkedAt: new Date().toISOString(),
+        };
+        this.db.insertRow('feishu_identity', id, identity);
+      }
+    }
     if (!identity) return null;
     const bindingsForMember = this.db.allRows<IdentityRow>('feishu_identity').filter((row) => row.memberId === identity.memberId);
     if (bindingsForMember.length !== 1) return null;
